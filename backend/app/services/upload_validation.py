@@ -37,10 +37,13 @@ class UploadBodyLimitMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
+        limit = (16384 if scope.get("path", "").rstrip("/") == "/commercial/requests/email-estimate"
+                 else MAX_REQUEST_SIZE_BYTES)
+
         for name, value in scope.get("headers", []):
             if name.lower() == b"content-length":
                 try:
-                    too_large = int(value) > MAX_REQUEST_SIZE_BYTES
+                    too_large = int(value) > limit
                 except ValueError:
                     too_large = False
                 if too_large:
@@ -57,7 +60,7 @@ class UploadBodyLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > MAX_REQUEST_SIZE_BYTES:
+                if received > limit:
                     raise HTTPException(
                         status_code=413,
                         detail="Request body exceeds the upload limit.",

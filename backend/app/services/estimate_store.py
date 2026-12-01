@@ -19,7 +19,7 @@ from app.services.estimate_inputs import canonical_json, digest
 
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_PAYLOAD_BYTES = 65536
 
 
@@ -75,7 +75,7 @@ class EstimateStore:
                     raise ValueError("Storage files must be private regular files.")
             connection = sqlite3.connect(f"/proc/self/fd/{directory}/estimates.sqlite3",
                                          timeout=0.1, isolation_level=None)
-            if connection.execute("PRAGMA user_version").fetchone()[0] not in {0, SCHEMA_VERSION}:
+            if connection.execute("PRAGMA user_version").fetchone()[0] not in {0, 1, SCHEMA_VERSION}:
                 raise ValueError("Unsupported commercial schema version.")
             connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("PRAGMA secure_delete=ON")
@@ -101,6 +101,11 @@ class EstimateStore:
                     connection.execute("CREATE INDEX snapshot_expiration ON estimate_snapshots(expires_at)")
                     connection.execute("CREATE INDEX snapshot_revision ON estimate_snapshots(configuration_revision)")
                     connection.execute("PRAGMA user_version=1")
+                    version = 1
+                if version == 1:
+                    from app.services.lead_requests import migrate_leads
+                    migrate_leads(connection)
+                    connection.execute("PRAGMA user_version=2")
                 elif version != SCHEMA_VERSION:
                     raise ValueError("Unsupported commercial schema version.")
                 connection.execute("COMMIT")
@@ -115,13 +120,19 @@ class EstimateStore:
 
     def _expire(self, connection, now):
         batch = self.settings.cleanup_batch_size
+        connection.execute("DELETE FROM manufacturing_files WHERE request_id IN ("
+                           "SELECT request_id FROM manufacturing_files WHERE expires_at<=? ORDER BY expires_at LIMIT ?)",
+                           (now, batch))
+        connection.execute("DELETE FROM lead_requests WHERE id IN ("
+                           "SELECT id FROM lead_requests WHERE expires_at<=? ORDER BY expires_at LIMIT ?)", (now, batch))
         removed = connection.execute(
             "DELETE FROM estimate_snapshots WHERE reference IN (SELECT reference FROM estimate_snapshots "
             "WHERE expires_at <= ? ORDER BY expires_at LIMIT ?)", (now, batch),
         ).rowcount
         connection.execute(
             "DELETE FROM configuration_revisions WHERE id IN (SELECT id FROM configuration_revisions "
-            "WHERE NOT EXISTS (SELECT 1 FROM estimate_snapshots WHERE configuration_revision=id) LIMIT ?)",
+            "WHERE NOT EXISTS (SELECT 1 FROM estimate_snapshots WHERE configuration_revision=configuration_revisions.id) "
+            "AND NOT EXISTS (SELECT 1 FROM lead_requests WHERE configuration_revision=configuration_revisions.id) LIMIT ?)",
             (batch,),
         )
         return removed

@@ -1,5 +1,8 @@
+import CommercialActions from "./components/CommercialActions";
+import { estimateGate } from "./commercial";
+import type { EstimateAuthorization } from "./commercial";
 import { responseError } from "./apiErrors";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import ModelViewer from "./components/ModelViewer";
 
@@ -91,6 +94,7 @@ type EstimateBase = {
 
 type SuccessfulEstimate = EstimateBase & {
   status: "estimated";
+  commercial?: EstimateAuthorization;
 
   slicing: {
     filament_g: number;
@@ -153,6 +157,12 @@ function App() {
   const [error, setError] = useState<string | null>(null);
 
   const [estimate, setEstimate] = useState<EstimateResponse | null>(null);
+  const gate = useRef(estimateGate());
+  function invalidateEstimate() {
+    gate.current.invalidate();
+    setEstimate(null);
+  }
+
 
   const [displayMachine, setDisplayMachine] = useState<
     AnalyzeResponse["display_machine"] | null
@@ -264,6 +274,7 @@ function App() {
       return;
     }
 
+    const generation = gate.current.invalidate();
     try {
       setCalculating(true);
       setError(null);
@@ -293,13 +304,9 @@ function App() {
 
       const data: EstimateResponse = await response.json();
 
-      setEstimate(data);
+      if (gate.current.accepts(generation)) setEstimate(data);
     } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Unknown error while calculating quote.");
-      }
+      if (gate.current.accepts(generation)) setError(err instanceof Error ? err.message : "Unknown error while calculating quote.");
     } finally {
       setCalculating(false);
     }
@@ -385,7 +392,7 @@ function App() {
                   z: 0,
                 });
 
-                setEstimate(null);
+                invalidateEstimate();
                 setError(null);
               }}
             />
@@ -422,7 +429,7 @@ function App() {
                 }
                 onOrientationChange={(newOrientation) => {
                   setOrientation(newOrientation);
-                  setEstimate(null);
+                  invalidateEstimate();
                   setError(null);
                 }}
               />
@@ -441,7 +448,7 @@ function App() {
 
                   setMaterial(newMaterial);
 
-                  setEstimate(null);
+                  invalidateEstimate();
 
                   const qualities = options.materials[newMaterial].qualities;
 
@@ -469,7 +476,7 @@ function App() {
                 onChange={(event) => {
                   setQuality(event.target.value);
 
-                  setEstimate(null);
+                  invalidateEstimate();
                 }}
               >
                 {availableQualities.map((qualityName) => {
@@ -495,7 +502,7 @@ function App() {
                 onChange={(event) => {
                   setQuantity(Math.max(1, Number(event.target.value)));
 
-                  setEstimate(null);
+                  invalidateEstimate();
                 }}
               />
             </div>
@@ -597,6 +604,8 @@ function App() {
                   This is an automatic estimate. Final production may require
                   technical review depending on geometry and printability.
                 </p>
+                {estimate.commercial && <CommercialActions key={estimate.commercial.estimate_reference}
+                  auth={estimate.commercial} file={file} />}
               </>
             ) : (
               <>

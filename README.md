@@ -81,8 +81,11 @@ Internal production costs and pricing calculations remain on the backend. Only t
 
 Commercial integrations are optional and disabled by default. MM-010B.1 can store
 a private, authoritative estimate summary for 24 hours with a separate expiring
-authorization token, without retaining anonymous STL or G-code files. No customer
-forms, Odoo delivery, email sending or analytics are implemented yet. See
+authorization token, without retaining anonymous STL or G-code files. MM-010B.2 adds opt-in local preview contact forms and transactional held
+delivery events; manufacturing requests may explicitly retain their matching
+original STL privately. Production actions remain hard-disabled until delivery
+integrations exist. No Odoo delivery, email sending or analytics is implemented. See
+[Commercial requests](docs/COMMERCIAL_REQUESTS.md) and
 [Commercial foundation](docs/COMMERCIAL_FOUNDATION.md) for private storage,
 configuration, limits and failure behavior. Estimates remain free of mandatory
 registration and continue when commercial storage is unavailable.

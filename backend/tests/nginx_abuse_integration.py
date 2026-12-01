@@ -195,6 +195,16 @@ class TestAbuseProtection(unittest.TestCase):
         time.sleep(6.2)  # Actual production 10/minute estimate credit, not a mock.
         self.assertEqual(request("estimate", ip=ip, port=80)[0], 200)
 
+    def test_commercial_actions_share_strict_pool_without_normalized_path_bypass(self):
+        ip = "127.0.0.79"
+        for path in ("commercial/requests/email-estimate", "commercial/requests/manufacturing-quote",
+                     "commercial/requests/%65mail-estimate/?source=synthetic"):
+            self.assertEqual(request(path, ip=ip, port=80)[0], 200)
+        for path in ("commercial/requests/email-estimate/", "commercial/requests/manufacturing-quote?test=1"):
+            self.assert_429(request(path, ip=ip, port=80))
+        self.assertEqual(request("estimate", ip=ip, port=80)[0], 200)
+        self.assertEqual(request("health", ip=ip, port=80)[0], 200)
+
     def test_fast_interval_recovery(self):
         for _ in range(3):
             self.assertEqual(request("estimate", ip="127.0.0.12")[0], 200)

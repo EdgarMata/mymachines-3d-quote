@@ -1,5 +1,15 @@
 # Architecture
 
+## MM-010B.2 — voluntary commercial requests
+
+Optional local preview forms consume authorized server snapshots. SQLite schema
+2 stores leads, idempotency aliases, held email/Odoo events and private STL BLOBs
+in one transaction; only manufacturing requests retain the exact original model.
+Production capability gates remain closed until delivery is implemented. Existing
+pre-parser admission and upload limits cover both POSTs, with a tighter email
+JSON cap and shared Nginx request pool. No pricing, orientation or machine-selection
+algorithm change. See [Commercial requests](COMMERCIAL_REQUESTS.md).
+
 ## MM-010B.1 — optional commercial foundation
 
 See [Commercial foundation](COMMERCIAL_FOUNDATION.md) for startup switches,

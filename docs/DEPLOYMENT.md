@@ -1,5 +1,15 @@
 # Deployment guide
 
+## MM-010B.2 activation boundary
+
+The new request switch defaults false. Local preview requires lead capture,
+private COMMERCIAL_STORAGE_DIR and COMMERCIAL_REQUESTS_ENABLED=true. No Compose
+file enables it automatically. APP_ENV=production always blocks both actions until
+actual delivery is implemented; Odoo/email flags do not override this. Do not
+change a deployed service to development mode to expose these forms. No rollout,
+mount, credential or VPS change is part of this source milestone. Retention and
+storage defaults are described in [Commercial requests](COMMERCIAL_REQUESTS.md).
+
 MM-010B.1 snapshot storage is opt-in. All new commercial switches default off;
 the existing Compose files enable no integrations and mount no commercial
 datastore. Future approved activation requires COMMERCIAL_STORAGE_DIR outside

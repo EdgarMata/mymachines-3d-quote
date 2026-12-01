@@ -60,6 +60,10 @@ class TestNginxPublicAPI(unittest.TestCase):
         self.assert_contract(value, CommercialOptions)
         self.assertEqual(value, {"email_estimate": False, "manufacturing_quote": False,
                                  "analytics": False, "campaign_attribution": False})
+        for action in ("email-estimate", "manufacturing-quote"):
+            status, _, value = request("/api/commercial/requests/" + action, contents=b"synthetic", rate_retries=0)
+            self.assertEqual(status, 404)
+            self.assertEqual(value, {"detail": "Not found."})
 
     def test_application_and_static_bundle(self):
         status, _, html = request("/")

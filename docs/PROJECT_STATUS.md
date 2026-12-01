@@ -1,5 +1,42 @@
 # Project status — 2026-12-01
 
+## MM-010B.2 — local lead capture and commercial requests
+
+- MM-010B.1 is committed/pushed as `5ef1a68`; no deployment or new native CI result
+  is inferred here. MM-010B.2 adds optional responsive local preview forms after
+  the estimate price, private lead records, durable email/Odoo events held at
+  awaiting_integration, transactional manufacturing STL BLOBs and idempotent replay.
+- Production is hard-gated: capabilities remain false and actions return 404 even
+  if reserved provider switches are true. No delivery worker, email sending, Odoo
+  module, analytics provider, account/payment flow or Settings Panel is implemented.
+  The private VPS stays on the separately recorded frontend/backend commits.
+- Schema 1 migrates to 2 without losing snapshots. Only explicit manufacturing
+  requests retain the exact authorized original STL; anonymous/email-estimate
+  actions do not. Local preview defaults: 90-day request/file retention, 10000
+  requests and 32 MiB aggregate file bytes, within the existing 64 MiB main DB cap.
+  The aggregate budget cannot accommodate a maximum-size 50 MiB supported STL,
+  even on empty storage: anonymous estimation still works, but manufacturing
+  retention of a file larger than 32 MiB is rejected with 413. No storage limit
+  is changed here. Validated configurable capacity and protected storage management
+  are mandatory MM-011 requirements before public launch.
+  Request privacy terms and marketing choices are recorded separately. The public
+  notice version changes when retention terms change. See [Commercial requests](COMMERCIAL_REQUESTS.md).
+- Final local AMD64 validation: baseline 194 backend tests passed; the reviewed
+  backend image passes 218/218 (194 preserved plus 24 commercial request tests),
+  including real OrcaSlicer. Frontend 11/11 (four existing plus seven transport/
+  state tests), Nginx 19/19 plus four startup checks, HTTP 11/11, fifteen build-context
+  canaries, strict production startup and same-image price update/rollback passed.
+  Both image builds (including frontend TypeScript/Vite), Nginx syntax, both Compose
+  files and whitespace checks passed. New frontend modules pass targeted lint;
+  the existing App.tsx set-state-in-effect lint debt is unchanged and not suppressed.
+  Browser access was unavailable, so no complete visual/interactive approval is
+  claimed. New native ARM64 CI/VPS validation remains separate. No workflow edit
+  was needed: the existing native CI invokes the expanded backend/npm/Nginx suites.
+- Existing MM-008B soak/boundary gaps and MM-011 pre-launch gate remain. Actual
+  delivery, email ownership checks, approved production privacy/consent procedures,
+  native ARM64 and browser/VPS qualification are pending. No commit/push/deployment
+  or remote access is authorized by implementation of this milestone.
+
 ## Current deployment and commercial direction
 
 - The maintainer confirms successful private deployment at https://quote.my-machines.com,

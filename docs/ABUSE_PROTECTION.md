@@ -1,5 +1,18 @@
 # Rate limiting and proxy trust (MM-006)
 
+## MM-010B.2 commercial request protection
+
+Both commercial POSTs share 3 requests/minute/IP, burst 2/nodelay, plus existing
+global rate and active-request budgets. Normalized paths before/after /api rewrite
+share the pool, including trailing slashes/encoded paths/query variants. They also
+share backend pre-parser processing admission, retaining capacity through actual
+worker completion. Email JSON is capped at 16 KiB while streaming, with or without
+Content-Length; manufacturing uses 50 MiB STL / 51 MiB request plus 16 KiB metadata.
+Nginx retains its 51 MiB buffered outer cap. Continuously slow uploads, edge
+buffering, NAT budgets and lack of a global geometry deadline remain limitations.
+No automatic UI retries, CAPTCHA service, analytics provider or distributed limiter
+is introduced. Production requests stay disabled pending delivery implementation.
+
 MM-010B.1 adds GET `/api/commercial/options` under the existing generic API rate,
 global and active-request budgets. No Nginx configuration or limit is changed.
 No commercial form/action endpoint is implemented; those later endpoints need

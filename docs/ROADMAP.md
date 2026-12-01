@@ -1,5 +1,19 @@
 # Roadmap — MVP release gates
 
+## MM-010B.2 progress and next commercial gate
+
+Local-only lead capture now includes both voluntary actions, bounded private STL
+retention for manufacturing, schema migration, idempotency, privacy evidence and
+held delivery events. Anonymous quotation remains free without registration.
+Production actions remain hard-disabled; never expose a development preview to
+actual traffic. See [Commercial requests](COMMERCIAL_REQUESTS.md).
+
+Next implement a dedicated reliable delivery worker, approved transactional email
+and the small Odoo module with destination idempotency, reconciliation, least
+privilege/multi-company isolation and privacy/ownership/abuse controls. Review the
+production capability gate only after delivery exists and is validated. MM-011
+remains mandatory before public launch; remaining MM-008B tests are not passed.
+
 ## Current baseline and approved commercial milestones
 
 The maintainer confirms private deployment at https://quote.my-machines.com:
@@ -12,7 +26,7 @@ estimates alongside MyMachines lead generation.
 - **MM-010A — Commercial Integration Architecture:** approved direct FastAPI-to-Odoo
   delivery, SQLite, a future dedicated worker and small `my_3d_quote` Odoo module.
   n8n remains optional; no generic CRM/plugin framework.
-- **MM-010B.1 — Commercial Foundation and Estimate Snapshots:** local implementation
+- **MM-010B.1 — Commercial Foundation and Estimate Snapshots:** committed as `5ef1a68`; implementation
   of validated switches, bounded private SQLite metadata, authoritative provenance,
   expiring hashed tokens and truthful public capabilities. All integrations default
   off. No anonymous STL/G-code archive. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).
@@ -29,6 +43,12 @@ estimates alongside MyMachines lead generation.
   atomic activation without manual container restarts. Each estimate must pin a
   coherent revision; no internal costs or secrets in public responses. Authentication
   and administrator security are required. No panel or dynamic editing in B.1.
+  Before public launch, also provide validated configurable commercial storage
+  capacity and protected storage management: usage visibility, retention/cleanup
+  controls and deliberate deletion. Reconcile the current 32 MiB aggregate
+  manufacturing budget with the supported 50 MiB individual STL upload, the SQLite
+  budget and available private disk space; the current defaults cannot retain a
+  maximum-size upload even when empty. No storage implementation changes in B.2.
 
 The settings milestone does not waive pending security, licensing, price/profile
 qualification or private VPS resilience gates.

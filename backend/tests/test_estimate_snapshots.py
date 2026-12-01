@@ -116,7 +116,7 @@ class TestEstimateStore(SnapshotCase):
         self.assertEqual(len(payload["provenance"]["profiles_sha256"]), 3)
         self.assertEqual(payload["provenance"]["application"]["version"], main.APP_VERSION)
         with self.store.connect() as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
             created, expires = connection.execute("SELECT created_at, expires_at FROM estimate_snapshots").fetchone()
         self.assertEqual((created, expires), (100, 86500))
         self.assertEqual(self.settings.storage_dir.stat().st_mode & 0o777, 0o700)
@@ -168,7 +168,7 @@ class TestEstimateStore(SnapshotCase):
         self.assertEqual(self.count(), 1)
 
     def test_database_page_and_payload_budgets_fail_without_partial_insert(self):
-        self.store = EstimateStore(replace(self.settings, max_database_bytes=65536))
+        self.store = EstimateStore(replace(self.settings, max_database_bytes=131072))
         result = self.result()
         result["slicing"]["print_time"] = "x" * 12000
         completed = 0
@@ -178,7 +178,7 @@ class TestEstimateStore(SnapshotCase):
                 completed += 1
         self.assertGreater(completed, 0)
         self.assertEqual(self.count(), completed)
-        self.assertLessEqual((self.settings.storage_dir / "estimates.sqlite3").stat().st_size, 65536)
+        self.assertLessEqual((self.settings.storage_dir / "estimates.sqlite3").stat().st_size, 131072)
         result["slicing"]["print_time"] = "x" * 65536
         with self.assertRaises(ValueError):
             self.store.save(result, STL, self.inputs(), now=100)

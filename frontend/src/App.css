@@ -485,3 +485,16 @@ input[type="number"]:focus {
   font-size: 13px;
   font-weight: 500;
 }
+
+
+.commercial-actions { margin-top: 1.5rem; border-top: 1px solid #718096; padding-top: 1rem; text-align: left; }
+.commercial-buttons { display: flex; flex-wrap: wrap; gap: .75rem; }
+.commercial-form { margin-top: 1rem; width: 100%; }
+.commercial-form fieldset { display: grid; gap: 1rem; min-width: 0; border: 0; padding: 0; }
+.commercial-form label { display: grid; gap: .4rem; overflow-wrap: anywhere; }
+.commercial-form input:not([type="checkbox"]), .commercial-form textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: .7rem; font: inherit; }
+.commercial-form textarea { min-height: 7rem; resize: vertical; }
+.commercial-form .commercial-check { display: flex; align-items: flex-start; gap: .6rem; }
+.commercial-check input { flex: 0 0 auto; margin-top: .25rem; }
+.commercial-privacy { padding: .75rem; border: 1px solid #718096; border-radius: .5rem; }
+@media (max-width: 600px) { .commercial-buttons { flex-direction: column; } .commercial-buttons button { width: 100%; } }

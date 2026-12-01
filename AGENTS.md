@@ -24,9 +24,10 @@ See `docs/PROJECT_STATUS.md` and `docs/ROADMAP.md`. The maintainer confirms a su
 private deployment at quote.my-machines.com (frontend `2580ace`, backend `90a55fa`).
 The remaining MM-008B soak/boundary qualification is not passed by implication.
 MM-010A is approved: direct Odoo integration, SQLite, a future dedicated delivery
-worker and small `my_3d_quote` module; n8n is optional. Current MM-010B.1 scope is
-validated disabled-by-default switches and private authoritative estimate snapshots
-only. No forms, actual CRM/email delivery, analytics provider or Settings Panel.
+worker and small `my_3d_quote` module; n8n is optional. MM-010B.1 is committed as `5ef1a68`. Current MM-010B.2 scope adds optional
+local-only lead forms, private transactional manufacturing BLOBs, idempotency and
+held delivery events. Keep production actions hard-disabled until real delivery
+exists. No actual CRM/email delivery, analytics provider or Settings Panel.
 Preserve anonymous estimates and existing security/pricing behavior. MM-011's
 protected Settings Panel is mandatory before public launch. Keep private operational
 evidence outside Git. No commit, push, publication, deployment, VPS access or Odoo

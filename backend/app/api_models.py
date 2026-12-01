@@ -143,11 +143,26 @@ class CommercialMetadata(PublicModel):
     expires_at: int
 
 
+class PrivacyNotice(PublicModel):
+    version: str
+    text: str
+    request_retention_days: FiniteFloat
+    manufacturing_retention_days: FiniteFloat
+
+
 class CommercialOptions(PublicModel):
-    email_estimate: Literal[False] = False
-    manufacturing_quote: Literal[False] = False
+    email_estimate: bool = False
+    manufacturing_quote: bool = False
     analytics: Literal[False] = False
-    campaign_attribution: Literal[False] = False
+    campaign_attribution: bool = False
+    development_preview: bool = False
+    privacy_notice: PrivacyNotice | None = None
+
+
+class LeadReceipt(PublicModel):
+    request_reference: str
+    status: Literal["recorded"]
+    message: str
 
 
 class EstimateBase(PublicModel):

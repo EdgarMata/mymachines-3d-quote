@@ -1,5 +1,17 @@
 # Temporary file lifecycle (MM-004)
 
+## MM-010B.2 explicit commercial manufacturing retention
+
+Only an authorized, explicit manufacturing request retains its matching original
+STL, as a BLOB in the private SQLite datastore, atomically with the contact and
+held events. No standalone model path/archive or G-code is created. Anonymous
+estimates and email-estimate requests retain no STL. The independent bounded
+commercial sweep expires these BLOBs after 90 days by default; failed cleanup,
+downtime and backups can delay removal. No physical secure-erasure claim is made.
+Request/contact retention also defaults 90 days in the local preview. See
+[Commercial requests](COMMERCIAL_REQUESTS.md) for aggregate/main-file budgets and
+policy limitations. MM-004 temporary workspace cleanup remains unchanged.
+
 ## Audit and ownership
 
 The audit used the current source and disposable local Linux Docker containers.

@@ -1,5 +1,9 @@
 # Commercial foundation and estimate snapshots — MM-010B.1
 
+MM-010B.2 extends this foundation with a schema-2 migration and local-only
+commercial requests. See [Commercial requests](COMMERCIAL_REQUESTS.md) for current
+forms, private manufacturing BLOBs, privacy, limits and the hard production gate.
+
 ## Scope and isolation
 
 Free anonymous estimates remain available without registration. The community
@@ -8,10 +12,10 @@ actions are **Email Me This Estimate** and **Request a Manufacturing Quote**.
 Odoo 18 Community is the CRM, reached directly by a dedicated commercial worker
 and a small `my_3d_quote` module in later milestones. n8n is optional.
 
-This milestone implements configuration and local snapshots only. No forms,
-contacts, CRM module/delivery, worker, email sending, analytics, UTM collection,
-public snapshot retrieval or administrator editing are implemented. Enabling a
-reserved switch does not activate or advertise an unimplemented capability.
+MM-010B.1 implemented configuration and local snapshots. MM-010B.2 adds optional
+local preview forms, contacts and durable held events. CRM module/delivery, worker,
+email sending, analytics, public snapshot retrieval and administrator editing
+remain unimplemented. Reserved provider switches cannot activate delivery.
 
 All switches are strict true/false environment settings, loaded once at startup:
 
@@ -25,7 +29,8 @@ All switches are strict true/false environment settings, loaded once at startup:
 
 `GET /commercial/options` (through Nginx: `/api/commercial/options`) exposes only
 `email_estimate`, `manufacturing_quote`, `analytics`, `campaign_attribution`, all
-false in this milestone regardless of configured intent. It exposes no private
+false by default and always false in production. B.2 adds opt-in local preview
+capabilities and a versioned privacy notice; provider switches alone do not enable actions. It exposes no private
 settings, connectivity/health details or filesystem paths. The existing generic
 Nginx API budgets cover it; no proxy or ingress-limit change is needed.
 
@@ -57,14 +62,14 @@ Do not use network filesystems or share an Odoo database/directory.
 | `COMMERCIAL_CLEANUP_INTERVAL_SECONDS` | 300 | Periodic sweep interval |
 
 Limits require positive ASCII integers of at most twelve digits. The database
-budget must be at least 65536 bytes to accommodate schema/index overhead. A
+budget must be at least 131072 bytes to accommodate schema-2/index overhead. A
 snapshot payload is independently capped at 65536 UTF-8 bytes: stored data is a
 small structured summary, not arbitrary slicer output. SQLite waits at most
 100ms for each busy lock; transactions and connections are short-lived. There is
 no automatic write retry and no SQLite connection shared between threads.
 
 `BEGIN IMMEDIATE` serializes schema migration and writes across processes.
-Schema version 0 migrates an empty database transactionally to version 1 via
+Schema version 0 migrates an empty database through version 1 to version 2 via
 `PRAGMA user_version`; unknown/newer versions and unrecognized existing tables
 are rejected without attempting downgrade. The version is rechecked under the
 write lock. Future migrations must be explicit, sequential and tested.
@@ -130,7 +135,7 @@ from the UUID and is returned once in the response body. The response carries
 Only its SHA-256 hash is stored; an internal authorization primitive compares
 hashes in constant time and rejects expired tokens even before deletion. A
 reference alone, another estimate's token or an expired token never authorizes
-access. No public consumer endpoint is implemented yet. Future actions must use
+access. B.2 action endpoints consume this authorization only in the gated local preview. Future actions must use
 an authorization header, recheck expiry, use this stored result and add their
 own idempotency, privacy and abuse controls. Do not retain tokens in analytics,
 URLs, shared logs or long-lived browser storage.
@@ -145,7 +150,7 @@ committed snapshot whose response is lost may remain unused until expiration.
 One startup sweep runs off the event loop, followed by one periodic cleanup
 thread per application lifespan. Shutdown signals and joins it. Each successful
 save also removes at most one expired batch before checking capacity. Cleanup
-removes expired snapshots and unreferenced revisions, never application temporary
+removes expired snapshots, B.2 requests/files and unreferenced revisions, never application temporary
 workspaces or arbitrary files. Failed sweeps log generically and later sweeps
 continue. Disabled capture neither opens storage nor starts cleanup; disabling it
 does not purge an existing database.
@@ -159,9 +164,9 @@ Existing immediate STL/G-code deletion and MM-004 orphan recovery are unchanged.
 
 ## Subsequent milestones and MM-011
 
-Next: commercial request/contact contracts, privacy decisions, bounded forms and
-idempotent durable delivery events; then email delivery and the dedicated direct
-Odoo worker/module. No provider abstraction or generic plugin framework is needed.
+B.2 provides local request/contact forms and durable held events. Next: approved
+production privacy/ownership controls, email delivery and the dedicated direct
+Odoo worker/module with destination idempotency and recovery. No provider abstraction or generic plugin framework is needed.
 MM-011 is mandatory before public launch: authenticated settings, validated
 immutable pricing/catalogue/profile revisions, audit, import/export without
 secrets, rollback and atomic activation with each active estimate pinned to one

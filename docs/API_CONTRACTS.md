@@ -1,11 +1,24 @@
 # Public API contracts (MM-005)
 
+## MM-010B.2 local-preview additions
+
+Two POSTs consume the snapshot bearer token in Authorization and an Idempotency-Key:
+`/commercial/requests/email-estimate` (JSON) and
+`/commercial/requests/manufacturing-quote` (multipart metadata plus original STL).
+They return only request_reference, status=recorded and an explicit no-delivery
+message, with HTTP 202/no-store. No price/statistic from the client is accepted.
+Production/default-disabled requests return 404. Optional capabilities only become
+true in an explicitly enabled development preview with available storage; options
+then include development_preview and a versioned privacy_notice. Marketing stays
+separate and optional; no public contact/file/status lookup is added. See
+[Commercial requests](COMMERCIAL_REQUESTS.md) for fields, bounds and errors.
+
 ## MM-010B.1 additive contract
 
 `GET /commercial/options` exposes only supported public capabilities:
 `email_estimate`, `manufacturing_quote`, `analytics`, `campaign_attribution`.
-All are false until those actions/providers exist, even if a reserved integration
-switch is true. Existing generic Nginx API budgets cover this new endpoint.
+All remain false by default and in production. B.2 adds explicitly gated local
+preview capabilities; reserved integration switches alone never enable delivery. Existing generic Nginx API budgets cover this new endpoint.
 
 A successful `/estimate` may include an optional `commercial` object containing
 only `estimate_reference`, `authorization_token`, `expires_at` (UTC Unix seconds).
@@ -13,7 +26,7 @@ It is omitted with capture disabled or unsuccessful persistence. Existing fields
 prices, machine selection and review statuses are unchanged. Responses carry
 `Cache-Control: no-store`; tokens are never put in URLs/logs or the database as
 plaintext. A reference alone grants no access. There are no public snapshot reads
-or commercial action endpoints yet. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).
+or production-enabled commercial action endpoints yet; B.2 preview POSTs are described above. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).
 
 ## Audit and consumers
 
@@ -29,7 +42,9 @@ registration by default rather than deleting their functionality.
 | GET `/` | `name`, `status: ok`, `version` | Enabled |
 | GET `/health` | `status: healthy` | Enabled |
 | GET `/options` | `defaults`, material/quality catalogues and public machine options | Enabled |
-| GET `/commercial/options` | Supported commercial capabilities only, all false in MM-010B.1 | Enabled |
+| GET `/commercial/options` | Public capabilities; false by default/production, optional preview/notice metadata locally | Enabled |
+| POST `/commercial/requests/email-estimate` | Public recorded receipt only; JSON contact metadata | Disabled (404) |
+| POST `/commercial/requests/manufacturing-quote` | Public recorded receipt only; multipart metadata plus matching original STL | Disabled (404) |
 | POST `/upload` | Sanitized `filename`, `size_bytes`, `geometry`, `status: analysed` | Disabled |
 | POST `/slice` | Sanitized `filename`, `status: sliced`, public `slicing` statistics | Disabled |
 | POST `/analyze` | `filename`, compatibility `status`, `orientation`, `machine_selection`, `display_machine` | Enabled |
@@ -174,7 +189,8 @@ without echoing configured values. Production Compose now explicitly sets
 `APP_ENV` accepts only those two values. Boolean overrides accept `true`/`false`
 (case-insensitive). CORS accepts comma-separated explicit HTTP(S) origins without
 credentials, query strings, fragments or non-root paths; wildcards are rejected.
-Only GET/POST, Content-Type and Accept are allowed for cross-origin requests;
+Only GET/POST with Content-Type, Accept, Authorization and Idempotency-Key are
+allowed for explicitly permitted cross-origin requests;
 credentials are disabled. Same-origin Nginx requests do not need a CORS grant.
 An empty production allowlist does not prevent same-origin use.
 

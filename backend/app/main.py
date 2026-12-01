@@ -1,5 +1,6 @@
 import os
 import tempfile
+import re
 from pathlib import Path
 from contextlib import asynccontextmanager
 
@@ -13,7 +14,7 @@ from app.api_config import load_api_settings
 from app.api_errors import PublicErrorMiddleware, http_error, response_error, validation_error
 from app.api_models import (
     AnalyzeResponse, ErrorResponse, EstimateResponse, HealthResponse,
-    OptionsResponse, RootResponse, SliceResponse, UploadResponse, CommercialOptions,
+    OptionsResponse, RootResponse, SliceResponse, UploadResponse, CommercialOptions, LeadReceipt,
 )
 
 from app.services.upload_validation import (
@@ -37,6 +38,7 @@ from app.services.commercial_config import get_commercial_config
 from app.services.commercial_features import load_commercial_features
 from app.services.estimate_inputs import APP_VERSION, EstimateInputs, current_inputs
 from app.services.estimate_store import EstimateStore, snapshot_cleanup_lifecycle, unavailable
+from app.services.lead_requests import public_options, preview_enabled, parse_lead, create_lead
 from app.services.slicer import slice_stl, validate_slicing_result
 from app.services.printing_config import (
     load_printing_config,
@@ -98,14 +100,14 @@ app.add_middleware(UploadBodyLimitMiddleware)
 app.add_middleware(ProcessingAdmissionMiddleware, paths=(
     {"/analyze", "/estimate", "/upload", "/slice"} if api_settings.legacy_endpoints
     else {"/analyze", "/estimate"}
-))
+) | {"/commercial/requests/email-estimate", "/commercial/requests/manufacturing-quote"})
 app.add_middleware(PublicErrorMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(api_settings.cors_origins),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Accept"],
+    allow_headers=["Content-Type", "Accept", "Authorization", "Idempotency-Key"],
 )
 
 
@@ -126,10 +128,59 @@ def health():
     }
 
 
-@app.get("/commercial/options", response_model=CommercialOptions)
-def commercial_options():
-    # Configured intent is not a supported customer action in MM-010B.1.
-    return CommercialOptions()
+@app.get("/commercial/options", response_model=CommercialOptions, response_model_exclude_unset=True)
+def commercial_options(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return public_options(commercial_features)
+
+
+def commercial_headers(request):
+    if not preview_enabled(commercial_features):
+        raise HTTPException(404, "Commercial requests are not available.")
+    authorizations = request.headers.getlist("authorization")
+    keys = request.headers.getlist("idempotency-key")
+    if (len(authorizations) != 1 or not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}", authorizations[0])):
+        raise HTTPException(403, "Estimate authorization is required.")
+    if len(keys) != 1 or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", keys[0]):
+        raise HTTPException(422, "A valid Idempotency-Key header is required.")
+    if request.query_params:
+        raise HTTPException(422, "Commercial request fields must be sent in the request body.")
+    return authorizations[0][7:], keys[0]
+
+
+def store_lead(*args):
+    try:
+        return create_lead(*args)
+    except HTTPException:
+        raise
+    except Exception:
+        unavailable()
+        raise HTTPException(503, "Commercial requests are temporarily unavailable. Your estimate is still available.") from None
+
+
+@app.post("/commercial/requests/email-estimate", response_model=LeadReceipt, status_code=202)
+async def email_estimate_request(request: Request, response: Response):
+    token, key = commercial_headers(request)
+    if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        raise HTTPException(415, "A JSON request is required.")
+    data = parse_lead(await request.body(), "email_estimate")
+    response.headers["Cache-Control"] = "no-store"
+    return await run_processing(request, store_lead, commercial_features, "email_estimate", data, token, key)
+
+
+@app.post("/commercial/requests/manufacturing-quote", response_model=LeadReceipt, status_code=202)
+async def manufacturing_request(request: Request, response: Response):
+    token, key = commercial_headers(request)
+    async with request.form(max_files=1, max_fields=1, max_part_size=16384) as form:
+        if sorted(form.keys()) != ["file", "metadata"] or len(form.multi_items()) != 2:
+            raise HTTPException(422, "One original STL and one metadata field are required.")
+        file, metadata = form["file"], form["metadata"]
+        if not hasattr(file, "read") or not isinstance(metadata, str):
+            raise HTTPException(422, "Invalid manufacturing request fields.")
+        data = parse_lead(metadata, "manufacturing_quote")
+        _, contents = await validate_stl_upload(file)
+        response.headers["Cache-Control"] = "no-store"
+        return await run_processing(request, store_lead, commercial_features, "manufacturing_quote", data, token, key, contents)
 
 @app.get("/options", response_model=OptionsResponse)
 def get_options():
