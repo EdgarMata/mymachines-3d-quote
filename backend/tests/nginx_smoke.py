@@ -19,7 +19,7 @@ from urllib.error import HTTPError
 import trimesh
 from pydantic import TypeAdapter
 
-from app.api_models import AnalyzeResponse, EstimateResponse, HealthResponse, OptionsResponse, RootResponse
+from app.api_models import AnalyzeResponse, EstimateResponse, HealthResponse, OptionsResponse, RootResponse, CommercialOptions
 
 BASE_URL = sys.argv.pop(1).rstrip("/") if len(sys.argv) > 1 else "http://frontend"
 STL = trimesh.creation.box(extents=[10, 20, 30]).export(file_type="stl")
@@ -53,6 +53,13 @@ class TestNginxPublicAPI(unittest.TestCase):
     def assert_contract(self, value, model):
         # Round-trip equality catches unknown fields at every nested level.
         self.assertEqual(TypeAdapter(model).validate_python(value).model_dump(exclude_unset=True), value)
+
+    def test_commercial_options_advertise_no_unimplemented_actions(self):
+        status, _, value = request("/api/commercial/options", rate_retries=0)
+        self.assertEqual(status, 200)
+        self.assert_contract(value, CommercialOptions)
+        self.assertEqual(value, {"email_estimate": False, "manufacturing_quote": False,
+                                 "analytics": False, "campaign_attribution": False})
 
     def test_application_and_static_bundle(self):
         status, _, html = request("/")

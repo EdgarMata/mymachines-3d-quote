@@ -77,5 +77,8 @@ third_party/orcaslicer/**
 **/secrets/
 **/.env
 **/.env.*
+**/*.sqlite*
+**/*.db
+**/*.db-*
 **/*.pem
 **/*.key

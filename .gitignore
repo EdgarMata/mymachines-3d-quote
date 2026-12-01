@@ -72,6 +72,8 @@ compose.override.yml
 *.sqlite
 *.sqlite3
 *.db
+*.sqlite*
+*.db-*
 
 # Build artifacts
 /build/

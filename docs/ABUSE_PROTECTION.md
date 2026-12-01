@@ -1,5 +1,10 @@
 # Rate limiting and proxy trust (MM-006)
 
+MM-010B.1 adds GET `/api/commercial/options` under the existing generic API rate,
+global and active-request budgets. No Nginx configuration or limit is changed.
+No commercial form/action endpoint is implemented; those later endpoints need
+separate body/rate/idempotency and email-abuse review before activation.
+
 ## Audit and boundary
 
 Production topology: client → Nginx Proxy Manager (NPM) → frontend Nginx →

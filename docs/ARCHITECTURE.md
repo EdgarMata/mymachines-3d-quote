@@ -1,5 +1,17 @@
 # Architecture
 
+## MM-010B.1 — optional commercial foundation
+
+See [Commercial foundation](COMMERCIAL_FOUNDATION.md) for startup switches,
+SQLite schema/migration, private runtime directory, bounded retention, tokens and
+provenance. Capture is optional and disabled by default. Successful estimates may
+include public reference/token/expiry metadata only after commit; capture failures
+leave the existing price/selection response intact. No STL or G-code is retained.
+The existing admitted worker includes persistence, while sweeps run off-loop.
+The future commercial delivery worker is not implemented. Direct Odoo delivery and
+the `my_3d_quote` module are approved directions; n8n is optional. MM-011's
+protected Settings Panel is a mandatory public-launch gate, not implemented here.
+
 ## Components
 - Frontend: React 19, TypeScript, Vite 8, Three.js / React Three Fiber and Drei. Nginx serves the production bundle and proxies `/api/` to FastAPI, stripping the prefix.
 - Backend: Python 3.13 in Docker, FastAPI, Trimesh, NumPy and OrcaSlicer CLI. Main API module: `backend/app/main.py`. Services: `upload_validation.py`, `geometry_validation.py`, `input_validation.py`, `processing.py`, `slicer_process.py`, `temp_storage.py`, `orientation.py`, `machine_selector.py`, `pricing.py`, `printing_config.py`, `slicer.py`.

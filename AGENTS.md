@@ -20,4 +20,14 @@ Build a robust, maintainable, open-source FDM instant quotation service for MyMa
 - Do not expose the current internal deployment publicly or execute the image publication workflow until the maintainer approves the relevant security and licensing gates.
 
 ## Current focus
-See `docs/PROJECT_STATUS.md` and `docs/ROADMAP.md`. MM-001 through MM-007 are committed; the maintainer confirms their successful native AMD64/ARM64 CI. MM-008A is committed at `461202a`: AMD64 CI passed, but native ARM64 failed the Nginx global-active-request test. The maintainer accepts the local investigation and test synchronization/diagnostics fix and authorizes its reviewed five-file commit and SSH push. Final approval remains conditional on native AMD64 and ARM64 CI. See `docs/ABUSE_PROTECTION.md` for the reproduced test defect and the unproven exact cause of the historical ARM64 failure. The protected version is not deployed. Consult the temporary-storage, API-contract and commercial-configuration documentation for remaining boundaries. Keep operational evidence outside the checkout. READY WITH CONDITIONS is not public-exposure approval. Do not publish images, access the VPS or implement architectural protections. The prepared `docs/MM008B_PRIVATE_VALIDATION.md` runbook is not authorization to start MM-008B. No new frontend features or pricing formula changes. Odoo integration is a later phase.
+See `docs/PROJECT_STATUS.md` and `docs/ROADMAP.md`. The maintainer confirms a successful
+private deployment at quote.my-machines.com (frontend `2580ace`, backend `90a55fa`).
+The remaining MM-008B soak/boundary qualification is not passed by implication.
+MM-010A is approved: direct Odoo integration, SQLite, a future dedicated delivery
+worker and small `my_3d_quote` module; n8n is optional. Current MM-010B.1 scope is
+validated disabled-by-default switches and private authoritative estimate snapshots
+only. No forms, actual CRM/email delivery, analytics provider or Settings Panel.
+Preserve anonymous estimates and existing security/pricing behavior. MM-011's
+protected Settings Panel is mandatory before public launch. Keep private operational
+evidence outside Git. No commit, push, publication, deployment, VPS access or Odoo
+changes without explicit approval.

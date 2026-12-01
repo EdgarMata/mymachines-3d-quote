@@ -137,6 +137,19 @@ class Pricing(PublicModel):
     minimum_order_applied: bool
 
 
+class CommercialMetadata(PublicModel):
+    estimate_reference: str
+    authorization_token: str
+    expires_at: int
+
+
+class CommercialOptions(PublicModel):
+    email_estimate: Literal[False] = False
+    manufacturing_quote: Literal[False] = False
+    analytics: Literal[False] = False
+    campaign_attribution: Literal[False] = False
+
+
 class EstimateBase(PublicModel):
     filename: str
     quantity: int
@@ -151,6 +164,7 @@ class SuccessfulEstimate(EstimateBase):
     status: Literal["estimated"]
     slicing: Slicing
     pricing: Pricing
+    commercial: CommercialMetadata | None = None
 
 
 class ReviewEstimate(EstimateBase):

@@ -183,3 +183,11 @@ Orientation now owns the binary output stream with a context manager and passes
 that stream to the unchanged STL exporter. Write failures close it before
 workspace cleanup; error recovery does not depend on GC. This does not change
 geometry transforms, file format, normal ownership/locks or secure-erasure limits.
+
+MM-010B.1 optionally persists structured estimate metadata in a separate private
+SQLite directory, with a default 24-hour authorization/retention period and
+bounded independent cleanup. No STL or G-code bytes are stored there. The MM-004
+janitor never scans that directory; the snapshot cleaner never scans temporary
+workspaces. SQLite journals/backups and expired-record removal have separate
+limits; see [Commercial foundation](COMMERCIAL_FOUNDATION.md). Both Compose files
+still enable no commercial storage mount by default.

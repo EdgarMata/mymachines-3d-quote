@@ -230,10 +230,10 @@ force-adding a file or editing a deliberately public allowed file. Keep real
 data outside the repository regardless of filename. No history rewrite is made.
 
 CI mounts only synthetic external fixtures at runtime. The Docker verification
-script generates six recognizable JSON canaries under config, backend/app and
+script generates fifteen recognizable configuration/database canaries under config, backend/app and
 frontend/public, checks the **real Docker build context**, inspects bundled
 runtime configuration, exercises failed/successful production startup/health,
-runs the nine real-Orca HTTP tests with an external fixture, and checks the
+runs the eleven real-Orca HTTP tests with an external fixture, and checks the
 same-image update/rollback above. Containers use a disposable internal Docker
 bridge with no published host ports or external egress. Containers, network,
 probe image and canaries are removed on ordinary completion/failure/signals. SIGKILL or
@@ -246,3 +246,10 @@ the same restricted context and receives no private pricing mount/build argument
 it remains unexecuted. Local verification does not establish new native CI or
 real deployment/browser approval. Subsequent opt-in local validation is documented
 in [MM-008A](LOAD_AND_RESILIENCE_TESTING.md); it does not authorize deployment.
+
+
+MM-010B.1 optionally pins this validated commercial object for each captured
+estimate and assigns an opaque SQLite revision using a private digest. Neither
+cost values nor that digest are public metadata. The commercial snapshot store
+is separate from this operator-owned pricing JSON and does not enable dynamic
+updates. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).

@@ -180,7 +180,7 @@ class TestPublicContracts(unittest.TestCase):
         # FastAPI keeps included routers deferred; inspect their declared routes
         # too, and confirm registration using the generated schema.
         routes = {route.path: route for route in (*main.app.routes, *main.legacy.routes) if isinstance(route, APIRoute)}
-        self.assertEqual(set(routes), {"/", "/health", "/options", "/upload", "/slice", "/analyze", "/estimate"})
+        self.assertEqual(set(routes), {"/", "/health", "/options", "/upload", "/slice", "/analyze", "/estimate", "/commercial/options"})
         self.assertEqual(set(main.app.openapi()["paths"]), set(routes))
         for route in routes.values():
             self.assertIsNotNone(route.response_model, route.path)
@@ -276,7 +276,7 @@ class TestPublicContracts(unittest.TestCase):
         for endpoint in ("/docs", "/redoc", "/docs/oauth2-redirect"):
             self.assertEqual(self.client.get(endpoint).status_code, 200)
         schema = self.client.get("/openapi.json").json()
-        self.assertEqual(set(schema["paths"]), {"/", "/health", "/options", "/upload", "/slice", "/analyze", "/estimate"})
+        self.assertEqual(set(schema["paths"]), {"/", "/health", "/options", "/upload", "/slice", "/analyze", "/estimate", "/commercial/options"})
         self.assertEqual(schema["paths"]["/estimate"]["post"]["responses"]["422"]["content"]["application/json"]["schema"],
                          {"$ref": "#/components/schemas/ErrorResponse"})
         for component in schema["components"]["schemas"].values():

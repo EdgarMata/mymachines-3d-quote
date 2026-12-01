@@ -1,5 +1,38 @@
 # Roadmap — MVP release gates
 
+## Current baseline and approved commercial milestones
+
+The maintainer confirms private deployment at https://quote.my-machines.com:
+frontend `2580ace`, backend `90a55fa`. Historical deployment statements below
+refer to earlier review snapshots. MM-008B soak and remaining boundary tests are
+still pending; private availability is not complete qualification or public-launch
+approval. Preserve the useful open-source quotation engine and free anonymous
+estimates alongside MyMachines lead generation.
+
+- **MM-010A — Commercial Integration Architecture:** approved direct FastAPI-to-Odoo
+  delivery, SQLite, a future dedicated worker and small `my_3d_quote` Odoo module.
+  n8n remains optional; no generic CRM/plugin framework.
+- **MM-010B.1 — Commercial Foundation and Estimate Snapshots:** local implementation
+  of validated switches, bounded private SQLite metadata, authoritative provenance,
+  expiring hashed tokens and truthful public capabilities. All integrations default
+  off. No anonymous STL/G-code archive. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).
+- **Next MM-010 milestones:** approve contact/privacy/retention contracts; implement
+  Email Me This Estimate and Request a Manufacturing Quote with idempotent durable
+  delivery events; then transactional email and the direct Odoo worker/module.
+  Validate outage recovery, multi-company isolation, duplicate prevention, deletion
+  and abuse controls before enabling each action. No actual delivery in B.1.
+- **MM-011 — Protected Settings Panel: mandatory before public launch.** Manage
+  commercial/material/machine/energy/labour/maintenance/amortization costs, margins,
+  minimum orders, machine availability, print profiles, integrations, analytics and
+  campaign settings. Reuse private validation with immutable revisions, protected
+  persistence, audit, import/export without credentials, rollback and controlled
+  atomic activation without manual container restarts. Each estimate must pin a
+  coherent revision; no internal costs or secrets in public responses. Authentication
+  and administrator security are required. No panel or dynamic editing in B.1.
+
+The settings milestone does not waive pending security, licensing, price/profile
+qualification or private VPS resilience gates.
+
 ## Now: secure the private MVP
 Work locally, use small tested changes, then request approval for commit/push and private deployment updates.
 
@@ -23,7 +56,7 @@ All numerical limits above are provisional engineering proposals, not approved c
 - Configure public DNS, reverse proxy, TLS, upload/timeouts and rate limits only after maintainer approval. Verify externally; provide a visible source/license link as applicable.
 
 ## Later / backlog
-Odoo CRM and sales integration; customer/order portal; validated commercial prices and physical print qualification; frontend bundle splitting; new materials/machines/features. Do not expand scope until current release gates are addressed.
+Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commercial prices and physical print qualification; frontend bundle splitting; new materials/machines/features. Do not expand scope until current release gates are addressed.
 
 ## Technical debt and remaining validation
 - Existing frontend lint failure: `react-hooks/set-state-in-effect` in the model-analysis effect of `frontend/src/App.tsx`. Reproduced from the pre-MM-003 `HEAD`; resolve in a focused viewer/state refactor without disabling lint rules. It is unrelated to concurrency/timeout error handling.

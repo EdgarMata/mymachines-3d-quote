@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from app.services.estimate_inputs import current_inputs
 
 
 DEFAULT_PROJECT_ROOT = (
@@ -24,6 +25,9 @@ PRINTING_CONFIG_FILE = (
 
 
 def load_printing_config() -> dict:
+    inputs = current_inputs.get()
+    if inputs is not None:
+        return json.loads(inputs.catalogue_json)
     if not PRINTING_CONFIG_FILE.exists():
         raise FileNotFoundError(
             f"Printing config not found: "

@@ -1,4 +1,35 @@
-# Project status — 2026-11-26
+# Project status — 2026-12-01
+
+## Current deployment and commercial direction
+
+- The maintainer confirms successful private deployment at https://quote.my-machines.com,
+  with frontend commit `2580ace` and backend commit `90a55fa`. This records the
+  supplied deployment result, not a new inspection, deployment or CI verification.
+- MM-008B remains incompletely qualified: the unexecuted VPS soak test and remaining
+  boundary tests are pending, not passed. Earlier local checks do not certify
+  ARM64/shared-service load safety, hard storage quotas or absolute upload/geometry
+  deadlines. Historical "not deployed" entries below describe their original review.
+- The open-source tool remains useful without registration or integrations. The
+  hosted instance also supports MyMachines customer acquisition: future actions
+  are Email Me This Estimate and Request a Manufacturing Quote.
+- MM-010A is approved: direct FastAPI-to-Odoo, SQLite initially, a dedicated future
+  commercial worker and small `my_3d_quote` Odoo module; n8n is optional. MM-011's
+  protected Settings Panel is mandatory before public launch.
+- MM-010B.1 adds startup-validated disabled-by-default switches, private bounded
+  SQLite snapshots, expiring hashed tokens and a public capabilities endpoint.
+  No forms, contact storage, worker/delivery, email, analytics, Odoo changes or
+  Settings Panel are implemented. The maintainer approved the milestone's source commit and push;
+  no installation of it on the VPS is implied. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).
+- Local AMD64 verification: 164 existing backend tests passed before changes;
+  the rebuilt backend image passes 194 tests (164 preserved plus 30 snapshot/config/
+  lifecycle regressions), including real OrcaSlicer and identical capture-off/on
+  quotes. Four frontend tests, eighteen Nginx integration tests plus four startup
+  checks, eleven built-image HTTP tests, fifteen real build-context canaries,
+  strict commercial startup and same-image synthetic price update/rollback pass.
+  Backend build, Nginx syntax, both Compose files and whitespace checks pass.
+  Existing CI discovers the new tests on both native architectures; new ARM64 CI
+  and VPS validation have not been executed. Operational logs remain outside Git.
+
 
 Snapshot based on maintainer-observed results. Verify current code and CI before acting.
 

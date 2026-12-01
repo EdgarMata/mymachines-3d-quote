@@ -76,7 +76,7 @@ def main():
         signal.signal(number, stop_on_signal)
     try:
         for directory in ("config", "backend/app", "frontend/public"):
-            for suffix in (".json", ".private.json"):
+            for suffix in (".json", ".private.json", ".sqlite3", ".sqlite3-wal", ".db-journal"):
                 path = ROOT / directory / (prefix + suffix)
                 with path.open("xb") as stream:
                     stream.write(b'{"synthetic_canary":"' + marker + b'"}\n')
@@ -97,9 +97,9 @@ def main():
                 if item.isfile():
                     assert marker not in archive.extractfile(item).read(), "Canary entered build context."
         for path in canaries:
-            if path.name.endswith(".private.json"):
+            if not path.name.endswith(".json") or path.name.endswith(".private.json"):
                 assert subprocess.run(["git", "check-ignore", "--quiet", str(path)], cwd=ROOT).returncode == 0
-        print("PASS: real Docker context excludes six synthetic private/configuration canaries.", flush=True)
+        print("PASS: real Docker context excludes fifteen synthetic private/configuration/database canaries.", flush=True)
 
         # The published runtime images have no private mount/file. Context
         # exclusion also prevents these canaries from entering intermediate layers.

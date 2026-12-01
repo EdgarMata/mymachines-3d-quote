@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -13,7 +13,7 @@ from app.api_config import load_api_settings
 from app.api_errors import PublicErrorMiddleware, http_error, response_error, validation_error
 from app.api_models import (
     AnalyzeResponse, ErrorResponse, EstimateResponse, HealthResponse,
-    OptionsResponse, RootResponse, SliceResponse, UploadResponse,
+    OptionsResponse, RootResponse, SliceResponse, UploadResponse, CommercialOptions,
 )
 
 from app.services.upload_validation import (
@@ -34,6 +34,9 @@ from app.services.input_validation import (
 from app.services.machine_selector import select_machine
 from app.services.pricing import calculate_pricing, load_pricing_config
 from app.services.commercial_config import get_commercial_config
+from app.services.commercial_features import load_commercial_features
+from app.services.estimate_inputs import APP_VERSION, EstimateInputs, current_inputs
+from app.services.estimate_store import EstimateStore, snapshot_cleanup_lifecycle, unavailable
 from app.services.slicer import slice_stl, validate_slicing_result
 from app.services.printing_config import (
     load_printing_config,
@@ -42,17 +45,18 @@ from app.services.printing_config import (
 
 @asynccontextmanager
 async def lifespan(app):
-    async with cleanup_lifecycle(PROJECT_ROOT):
+    async with cleanup_lifecycle(PROJECT_ROOT), snapshot_cleanup_lifecycle(commercial_features):
         yield
 
 
 api_settings = load_api_settings()
+commercial_features = load_commercial_features()
 # Validate and freeze the commercial snapshot before serving any HTTP request.
 get_commercial_config()
 legacy = APIRouter()
 app = FastAPI(
     title="MyMachines 3D Quote API",
-    version="0.3.0",
+    version=APP_VERSION,
     lifespan=lifespan,
     docs_url="/docs" if api_settings.docs else None,
     redoc_url="/redoc" if api_settings.docs else None,
@@ -111,7 +115,7 @@ def root():
     return {
         "name": "MyMachines 3D Quote API",
         "status": "ok",
-        "version": "0.3.0",
+        "version": APP_VERSION,
     }
 
 
@@ -120,6 +124,12 @@ def health():
     return {
         "status": "healthy"
     }
+
+
+@app.get("/commercial/options", response_model=CommercialOptions)
+def commercial_options():
+    # Configured intent is not a supported customer action in MM-010B.1.
+    return CommercialOptions()
 
 @app.get("/options", response_model=OptionsResponse)
 def get_options():
@@ -325,6 +335,7 @@ def _analyze_model(filename, contents, rotation_x, rotation_y, rotation_z):
 @app.post("/estimate", response_model=EstimateResponse, response_model_exclude_unset=True)
 async def estimate_model(
     request: Request,
+    response: Response,
     file: UploadFile = File(...),
     quantity: int = 1,
     material: str = "PLA",
@@ -336,13 +347,36 @@ async def estimate_model(
     validate_quantity(quantity)
     validate_rotations(rotation_x, rotation_y, rotation_z)
     filename, contents = await validate_stl_upload(file)
-    return await run_processing(
+    result = await run_processing(
         request, _estimate_model, filename, contents, quantity, material, quality,
         rotation_x, rotation_y, rotation_z,
     )
+    # This response may contain a bearer token. Do not cache it at any proxy/browser.
+    response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 def _estimate_model(filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z):
+    inputs = None
+    if commercial_features.lead_capture:
+        try:
+            inputs = EstimateInputs.capture()
+        except Exception:
+            unavailable()
+    token = current_inputs.set(inputs)
+    try:
+        result = _calculate_estimate(filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z)
+        if inputs is not None and result["status"] == "estimated":
+            try:
+                result["commercial"] = EstimateStore(commercial_features).save(result, contents, inputs)
+            except Exception:
+                unavailable()
+        return result
+    finally:
+        current_inputs.reset(token)
+
+
+def _calculate_estimate(filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z):
     material, quality = validate_printing_options(material, quality)
     mesh = load_validated_stl(contents)
     geometry = geometry_summary(mesh)

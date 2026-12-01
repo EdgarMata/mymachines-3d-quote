@@ -51,6 +51,10 @@ RUN set -eux; \
     mv /opt/squashfs-root /opt/orca; \
     rm /tmp/OrcaSlicer.AppImage
 
+# Provenance is separate so application changes retain the pinned download cache.
+RUN printf '{"version":"%s","architecture":"%s"}\n' \
+    "$ORCA_VERSION" "$TARGETARCH" > /opt/orca/quote-build.json
+
 COPY backend/app /app/app
 
 # Application configuration and slicer profiles

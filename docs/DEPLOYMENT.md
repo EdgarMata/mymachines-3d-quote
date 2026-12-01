@@ -1,5 +1,13 @@
 # Deployment guide
 
+MM-010B.1 snapshot storage is opt-in. All new commercial switches default off;
+the existing Compose files enable no integrations and mount no commercial
+datastore. Future approved activation requires COMMERCIAL_STORAGE_DIR outside
+application/public roots and a private backend-only persistent directory mount.
+See [Commercial foundation](COMMERCIAL_FOUNDATION.md) for permissions, bounds,
+cleanup and recovery limits. Never place SQLite files/sidecars in the checkout,
+frontend or build context. This milestone does not change the VPS configuration.
+
 ## Development and tests
 From the repository root on the development machine:
 

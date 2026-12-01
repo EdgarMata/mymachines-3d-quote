@@ -1,5 +1,20 @@
 # Public API contracts (MM-005)
 
+## MM-010B.1 additive contract
+
+`GET /commercial/options` exposes only supported public capabilities:
+`email_estimate`, `manufacturing_quote`, `analytics`, `campaign_attribution`.
+All are false until those actions/providers exist, even if a reserved integration
+switch is true. Existing generic Nginx API budgets cover this new endpoint.
+
+A successful `/estimate` may include an optional `commercial` object containing
+only `estimate_reference`, `authorization_token`, `expires_at` (UTC Unix seconds).
+It is omitted with capture disabled or unsuccessful persistence. Existing fields,
+prices, machine selection and review statuses are unchanged. Responses carry
+`Cache-Control: no-store`; tokens are never put in URLs/logs or the database as
+plaintext. A reference alone grants no access. There are no public snapshot reads
+or commercial action endpoints yet. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).
+
 ## Audit and consumers
 
 The browser uses GET `/options`, POST `/analyze` and POST `/estimate`, through
@@ -14,10 +29,11 @@ registration by default rather than deleting their functionality.
 | GET `/` | `name`, `status: ok`, `version` | Enabled |
 | GET `/health` | `status: healthy` | Enabled |
 | GET `/options` | `defaults`, material/quality catalogues and public machine options | Enabled |
+| GET `/commercial/options` | Supported commercial capabilities only, all false in MM-010B.1 | Enabled |
 | POST `/upload` | Sanitized `filename`, `size_bytes`, `geometry`, `status: analysed` | Disabled |
 | POST `/slice` | Sanitized `filename`, `status: sliced`, public `slicing` statistics | Disabled |
 | POST `/analyze` | `filename`, compatibility `status`, `orientation`, `machine_selection`, `display_machine` | Enabled |
-| POST `/estimate` | `filename`, `quantity`, `material`, `quality`, quote `status`, `geometry`, `orientation`, `machine_selection`, `slicing`, `pricing`; review responses also have `message` | Enabled |
+| POST `/estimate` | `filename`, `quantity`, `material`, `quality`, quote `status`, `geometry`, `orientation`, `machine_selection`, `slicing`, `pricing`; review responses also have `message`; successful persisted snapshots may add optional `commercial` metadata | Enabled |
 | GET `/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json` | Generated Swagger/ReDoc/schema utilities | Disabled |
 
 The audit found these previous exposures:

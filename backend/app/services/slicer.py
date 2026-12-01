@@ -10,6 +10,7 @@ from app.services.input_validation import InputValidationError, validate_printin
 from app.services.slicer_process import run_slicer_process
 from app.services.temp_storage import workspace, slicer_environment
 from app.services.commercial_config import get_commercial_config
+from app.services.estimate_inputs import current_inputs, digest
 from app.services.printing_config import (
     get_filament_profile,
     get_process_profile,
@@ -233,6 +234,20 @@ def slice_stl(
     with workspace(PROJECT_ROOT, "slicer", directory_factory=tempfile.TemporaryDirectory) as tmp_dir:
         output_dir = Path(tmp_dir)
 
+        inputs = current_inputs.get()
+        if inputs is not None:
+            printer_profile = inputs.profile_copy(printer_profile, output_dir / "printer.json", "printer")
+            process_profile = inputs.profile_copy(process_profile, output_dir / "process.json", "process")
+            filament_profile = inputs.profile_copy(filament_profile, output_dir / "filament-source.json", "filament")
+            # The pinned image records its build; custom commands are explicitly unverified.
+            build = Path("/opt/orca/quote-build.json")
+            inputs.slicer = {"name": "OrcaSlicer", "build": None}
+            if ORCA_COMMAND == ["/opt/orca/AppRun"] and build.is_file():
+                try:
+                    inputs.slicer["build"] = json.loads(build.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass  # Unknown provenance must not disable free estimates.
+
         # Keep technical profiles immutable and preserve OrcaSlicer's own cost
         # calculation/rounding. Private prices exist only in this owned workspace.
         runtime_filament = output_dir / "filament.json"
@@ -241,6 +256,8 @@ def slice_stl(
             get_commercial_config().materials[material].cost_per_kg_eur
         )]
         runtime_filament.write_text(json.dumps(filament_settings), encoding="utf-8")
+        if inputs is not None:
+            inputs.slicer["runtime_filament_sha256"] = digest(runtime_filament.read_bytes())
 
         command = [
             *ORCA_COMMAND,

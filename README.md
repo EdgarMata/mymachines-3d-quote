@@ -79,6 +79,14 @@ The frontend communicates with the backend through an HTTP API.
 
 Internal production costs and pricing calculations remain on the backend. Only the necessary quotation information is returned to the customer.
 
+Commercial integrations are optional and disabled by default. MM-010B.1 can store
+a private, authoritative estimate summary for 24 hours with a separate expiring
+authorization token, without retaining anonymous STL or G-code files. No customer
+forms, Odoo delivery, email sending or analytics are implemented yet. See
+[Commercial foundation](docs/COMMERCIAL_FOUNDATION.md) for private storage,
+configuration, limits and failure behavior. Estimates remain free of mandatory
+registration and continue when commercial storage is unavailable.
+
 ## Getting Started
 
 ### Requirements

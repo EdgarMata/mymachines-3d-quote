@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.api_config import load_api_settings
 from app.services.printing_config import PROJECT_ROOT, load_printing_config
+from app.services.estimate_inputs import current_inputs
 
 
 class CommercialConfigurationError(ValueError):
@@ -127,7 +128,7 @@ def read_commercial_config(path: Path, *, production: bool = False) -> Commercia
 
 
 @lru_cache(maxsize=1)
-def get_commercial_config() -> CommercialConfig:
+def _cached_commercial_config() -> CommercialConfig:
     """Load once before serving; no request-time fallback or dynamic reload."""
     production = load_api_settings().environment == "production"
     configured = os.getenv("PRICING_CONFIG_PATH")
@@ -138,6 +139,15 @@ def get_commercial_config() -> CommercialConfig:
     else:
         path = Path(configured)
     return read_commercial_config(path, production=production)
+
+
+def get_commercial_config() -> CommercialConfig:
+    inputs = current_inputs.get()
+    return inputs.commercial if inputs is not None else _cached_commercial_config()
+
+
+# Preserve the explicit cache reset used by existing standalone/tests callers.
+get_commercial_config.cache_clear = _cached_commercial_config.cache_clear
 
 
 if __name__ == "__main__":
