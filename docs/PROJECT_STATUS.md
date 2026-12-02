@@ -17,6 +17,65 @@
   the manual stage, notes and contact. Portal access and company isolation
   checks passed. Production upgrade and replay still require approval.
 
+## MM-010C.3C.4 — production worker validation stopped
+
+- Provisioned a time-limited key for the dedicated Portal account and verified
+  the private HTTPS route, container health, and an empty production outbox
+  before generating synthetic requests through the estimate and capture
+  services. Public commercial forms and email delivery stayed disabled.
+- A synthetic estimate request created one CRM lead and an Odoo receipt.
+  The manufacturing request for the same estimate failed authorization during
+  promotion. Odoo logged a CRM read ACL denial. The worker is stopped, the
+  original automation filter has been restored, and the SQLite queue and
+  Odoo receipt are preserved. Both email events remain held.
+- The CRM audit confirmed one synthetic lead, no manufacturing receipt and
+  no changes to unrelated CRM records. The production quote and Odoo services
+  passed health checks. Investigate promotion with the production-equivalent
+  automations before approving reconciliation or a worker restart.
+
+## MM-010C.3C.3 — private RPC isolation and deployment recovery
+
+- Validated certificate-verified HTTPS through a dedicated private RPC
+  gateway. A worker-image probe reached the two approved Odoo POST endpoints
+  and confirmed that other proxy destinations, direct service connections
+  and alternate HTTP request targets were blocked.
+- Updated the protected rollout procedure to stop after deployment failure
+  and recovery. Eleven mocked scenarios passed. The production quote
+  containers were not replaced and commercial delivery remains disabled.
+
+## MM-010C.3C.2 — private HTTPS and quote rollout
+
+- Deployed the approved ARM64 quote images with private SQLite schema 3
+  storage. A synthetic estimate passed with real OrcaSlicer. Commercial
+  request endpoints returned HTTP 404 and the delivery worker remains disabled.
+- Verified the private HTTPS route to Odoo with certificate chain and hostname
+  validation. The shared reverse proxy still serves other destinations on that
+  route. Destination isolation and persistent network attachment remain
+  prerequisites for worker activation.
+
+## MM-010C.3C.1 — production Odoo addon installation
+
+- Created and verified a fresh database and filestore recovery point during
+  the approved Odoo maintenance window. The dump's attachment references
+  matched the corresponding files and checksums.
+- Installed `my_3d_quote` 18.0.1.0.0, restored Odoo service and configured the
+  dedicated company-scoped CRM team, Portal account and installation mapping.
+  Existing CRM data and global group settings passed the setup checks.
+- API key provisioning, private delivery networking, quote rollout and worker
+  activation remain separate approval gates.
+
+## MM-010C.3B — isolated restore and integration validation
+
+- Verified a matching database and filestore backup against its manifest, then
+  restored both into isolated ARM64 services using matching Odoo and PostgreSQL
+  images. All referenced attachment files matched the restored database checksums.
+- The neutralized clone passed addon installation, scoped Portal authorization,
+  lead creation and promotion, duplicate replay, and worker timeout
+  reconciliation. Existing CRM, contact and company records compared unchanged.
+- SQLite migration and the focused worker tests passed in the unprivileged
+  ARM64 worker image. Validation resources are retained for review. MM-010C.3C
+  production installation and activation require separate approval.
+
 ## MM-010C.2 — private Odoo delivery worker
 
 - Implemented SQLite schema 3, atomic leases, immutable delivery payloads,
