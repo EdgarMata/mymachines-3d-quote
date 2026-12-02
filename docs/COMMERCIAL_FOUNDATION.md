@@ -13,9 +13,10 @@ Odoo 18 Community is the CRM, reached directly by a dedicated commercial worker
 and a small `my_3d_quote` module in later milestones. n8n is optional.
 
 MM-010B.1 implemented configuration and local snapshots. MM-010B.2 adds optional
-local preview forms, contacts and durable held events. CRM module/delivery, worker,
-email sending, analytics, public snapshot retrieval and administrator editing
-remain unimplemented. Reserved provider switches cannot activate delivery.
+local preview forms, contacts and durable held events. The MM-010C.1 CRM addon
+is a separate destination. The source-side worker, email sending, analytics,
+public snapshot retrieval and administrator editing remain unimplemented.
+Reserved provider switches cannot activate delivery.
 
 All switches are strict true/false environment settings, loaded once at startup:
 
@@ -164,9 +165,11 @@ Existing immediate STL/G-code deletion and MM-004 orphan recovery are unchanged.
 
 ## Subsequent milestones and MM-011
 
-B.2 provides local request/contact forms and durable held events. Next: approved
+B.2 provides local request/contact forms and durable held events. MM-010C.1
+provides the [Odoo CRM destination addon](ODOO_INTEGRATION.md). Next: approved
 production privacy/ownership controls, email delivery and the dedicated direct
-Odoo worker/module with destination idempotency and recovery. No provider abstraction or generic plugin framework is needed.
+Odoo worker with reconciliation and recovery. No provider abstraction or generic
+plugin framework is needed.
 MM-011 is mandatory before public launch: authenticated settings, validated
 immutable pricing/catalogue/profile revisions, audit, import/export without
 secrets, rollback and atomic activation with each active estimate pinned to one

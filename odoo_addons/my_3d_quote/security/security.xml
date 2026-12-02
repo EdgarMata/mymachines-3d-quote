@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_integration" model="res.groups">
+        <field name="name">3D Quote Integration Account</field>
+    </record>
+
+    <record id="installation_company_rule" model="ir.rule">
+        <field name="name">3D Quote installations in allowed companies</field>
+        <field name="model_id" ref="model_my_3d_quote_installation"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="binding_company_rule" model="ir.rule">
+        <field name="name">3D Quote bindings in allowed companies</field>
+        <field name="model_id" ref="model_my_3d_quote_binding"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="receipt_company_rule" model="ir.rule">
+        <field name="name">3D Quote receipts in allowed companies</field>
+        <field name="model_id" ref="model_my_3d_quote_receipt"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <!-- Global intersection prevents broader partner/CRM rules from widening this role. -->
+    <record id="integration_partner_rule" model="ir.rule">
+        <field name="name">3D Quote integration accounts see only their own contact</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="domain_force">[('id', '=', user.partner_id.id)] if user.has_group('my_3d_quote.group_integration') else []</field>
+    </record>
+    <record id="integration_crm_rule" model="ir.rule">
+        <field name="name">3D Quote integration accounts have no direct CRM access</field>
+        <field name="model_id" ref="crm.model_crm_lead"/>
+        <field name="domain_force">[('id', '=', False)] if user.has_group('my_3d_quote.group_integration') else []</field>
+    </record>
+</odoo>

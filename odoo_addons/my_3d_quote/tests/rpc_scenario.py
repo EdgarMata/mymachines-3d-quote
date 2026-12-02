@@ -1,0 +1,70 @@
+"""Exercise real XML-RPC requests and independent transactions over loopback."""
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+import threading
+import xmlrpc.client
+
+from fixtures import request
+
+
+ROOT = "http://127.0.0.1:8069"
+DATABASE = "quote_test"
+MODEL = "my_3d_quote.installation"
+with open("/tmp/mm010c1-rpc.json", encoding="utf-8") as file:
+    config = json.load(file)
+installation = config["installation"]
+with xmlrpc.client.ServerProxy(f"{ROOT}/xmlrpc/2/common") as common:
+    assert common.authenticate(DATABASE, config["login"], config["key"], {}) == config["uid"]
+
+
+def call(method, *args, key=None, model=MODEL):
+    with xmlrpc.client.ServerProxy(f"{ROOT}/xmlrpc/2/object") as proxy:
+        return proxy.execute_kw(DATABASE, config["uid"], key or config["key"], model, method, list(args))
+
+
+def race(*deliveries):
+    gate = threading.Barrier(len(deliveries), timeout=10)
+
+    def send(payload):
+        gate.wait()
+        return call("receive_request", payload)
+
+    with ThreadPoolExecutor(max_workers=len(deliveries)) as pool:
+        return list(pool.map(send, deliveries))
+
+
+for _ in range(5):
+    email = request(installation)
+    quote = request(installation, "manufacturing_quote", email["estimate_reference"])
+    results = race(email, email, quote, quote)
+    assert sorted(result["status"] for result in results) == ["already_processed"] * 2 + ["processed"] * 2
+    assert len({result["crm_id"] for result in results}) == 1
+    for payload in (email, quote):
+        result = call("get_request_status", installation, payload["request_reference"])
+        assert result["status"] == "already_processed" and result["crm_type"] == "opportunity"
+
+try:
+    call("receive_request", request(installation), key="invalid-test-key")
+except xmlrpc.client.Fault as fault:
+    assert fault.faultCode == 3, "Unexpected authentication fault"
+else:
+    raise AssertionError("Invalid API key accepted")
+
+try:
+    call("search", [], model="crm.lead")
+except xmlrpc.client.Fault as fault:
+    assert fault.faultCode == 4, "Unexpected CRM access fault"
+else:
+    raise AssertionError("Direct CRM access allowed")
+
+invalid = request(installation)
+invalid["contact"]["privacy_acknowledged"] = False
+try:
+    call("receive_request", invalid)
+except xmlrpc.client.Fault as fault:
+    assert fault.faultCode == 2, "Unexpected validation fault"
+else:
+    raise AssertionError("Malformed request accepted")
+
+print("XML-RPC authentication, direct-access rejection and five concurrent promotion/replay scenarios passed.")

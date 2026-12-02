@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_quote_installation_admin,3D Quote installation administrator,model_my_3d_quote_installation,base.group_system,1,1,1,1
+access_quote_binding_admin,3D Quote binding administrator,model_my_3d_quote_binding,base.group_system,1,0,0,0
+access_quote_receipt_admin,3D Quote receipt administrator,model_my_3d_quote_receipt,base.group_system,1,0,0,0

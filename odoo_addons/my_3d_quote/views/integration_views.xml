@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="installation_list" model="ir.ui.view">
+        <field name="name">my_3d_quote.installation.list</field>
+        <field name="model">my_3d_quote.installation</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="external_reference"/>
+                <field name="company_id"/>
+                <field name="team_id"/>
+                <field name="integration_user_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="installation_form" model="ir.ui.view">
+        <field name="name">my_3d_quote.installation.form</field>
+        <field name="model">my_3d_quote.installation</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="active"/>
+                        <field name="external_reference" readonly="id"/>
+                        <field name="company_id" readonly="id" options="{'no_create': True}"/>
+                        <field name="team_id" readonly="id" domain="[('company_id', '=', company_id), ('use_leads', '=', True), ('use_opportunities', '=', True)]" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="integration_user_id" domain="[('share', '=', True), ('company_id', '=', company_id)]" options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="installation_action" model="ir.actions.act_window">
+        <field name="name">Installations</field>
+        <field name="res_model">my_3d_quote.installation</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+
+    <record id="receipt_list" model="ir.ui.view">
+        <field name="name">my_3d_quote.receipt.list</field>
+        <field name="model">my_3d_quote.receipt</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="create_date"/>
+                <field name="installation_id"/>
+                <field name="request_reference"/>
+                <field name="kind"/>
+            </list>
+        </field>
+    </record>
+    <record id="receipt_form" model="ir.ui.view">
+        <field name="name">my_3d_quote.receipt.form</field>
+        <field name="model">my_3d_quote.receipt</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <field name="installation_id"/>
+                        <field name="binding_id" options="{'no_open': True}"/>
+                        <field name="request_reference"/>
+                        <field name="kind"/>
+                    </group>
+                    <field name="payload_display"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="receipt_action" model="ir.actions.act_window">
+        <field name="name">Delivery Receipts</field>
+        <field name="res_model">my_3d_quote.receipt</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_quote_integration" name="3D Quote Integration" parent="base.menu_administration" groups="base.group_system"/>
+    <menuitem id="menu_quote_installations" name="Installations" parent="menu_quote_integration" action="installation_action" sequence="10"/>
+    <menuitem id="menu_quote_receipts" name="Delivery Receipts" parent="menu_quote_integration" action="receipt_action" sequence="20"/>
+</odoo>

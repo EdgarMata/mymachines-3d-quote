@@ -1,5 +1,13 @@
 # Architecture
 
+## MM-010C.1 — Odoo CRM destination
+
+The separate Odoo 18 Community addon accepts authenticated requests through
+Odoo's object RPC. An administrator maps a dedicated user and installation to
+one company/team. CRM changes and receipts commit together in PostgreSQL.
+The quotation application retains its local SQLite event store, with the
+delivery worker planned for MM-010C.2. See [Odoo integration](ODOO_INTEGRATION.md).
+
 ## MM-010B.2 — voluntary commercial requests
 
 Optional local preview forms consume authorized server snapshots. SQLite schema

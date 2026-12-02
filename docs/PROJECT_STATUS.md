@@ -1,4 +1,21 @@
-# Project status — 2026-12-01
+# Project status — 2026-12-02
+
+## MM-010C.1 — Odoo 18 Community CRM addon
+
+- Implemented the separate `my_3d_quote` addon with per-installation company and
+  team routing, authenticated receipt/reconciliation RPC, and transactional CRM
+  lead/opportunity creation, promotion and replay handling.
+- Passed clean installation and nine addon tests on disposable Odoo Community
+  18.0-20261124 and PostgreSQL 16.16 (AMD64). Five authenticated XML-RPC
+  scenarios each sent four concurrent deliveries and confirmed one opportunity
+  with two independently reconcilable receipts. Invalid credentials and direct
+  CRM access were rejected.
+- Existing frontend tests passed (11/11). The lightweight Python container
+  passed 214/218 backend tests. The four real-slicer tests need the full
+  backend image with OrcaSlicer and remain unverified on this workstation.
+- The source application's production actions remain hard-disabled. MM-010C.2
+  must implement the dedicated outbound worker. Email delivery and the private
+  rollout remain separate. See [Odoo integration](ODOO_INTEGRATION.md).
 
 ## MM-010B.2 — local lead capture and commercial requests
 
@@ -7,9 +24,8 @@
   the estimate price, private lead records, durable email/Odoo events held at
   awaiting_integration, transactional manufacturing STL BLOBs and idempotent replay.
 - Production is hard-gated: capabilities remain false and actions return 404 even
-  if reserved provider switches are true. No delivery worker, email sending, Odoo
-  module, analytics provider, account/payment flow or Settings Panel is implemented.
-  The private VPS stays on the separately recorded frontend/backend commits.
+  if reserved provider switches are true. MM-010B.2 implemented local capture
+  only. The private VPS stays on the separately recorded frontend/backend commits.
 - Schema 1 migrates to 2 without losing snapshots. Only explicit manufacturing
   requests retain the exact authorized original STL; anonymous/email-estimate
   actions do not. Local preview defaults: 90-day request/file retention, 10000
@@ -86,7 +102,8 @@ Snapshot based on maintainer-observed results. Verify current code and CI before
 - Manual GHCR publication workflow exists, requires successful CI, but has not been executed. Public images are not yet published. Publication rebuilds images; do not claim byte-identical artifacts to CI builds.
 - Private deployment uses locally built images and an untracked override. No automatic deployment or public endpoint yet.
 - Real commercial pricing and physical print profile validation remain pending. Do not treat demo prices as approved sales prices.
-- Odoo integration deferred.
+- Odoo destination addon implemented locally. Outbound worker and private
+  integration rollout remain pending.
 
 ## Known security findings
 After local MM-007: nested public response allowlists protect HTTP output, including raw slicing costs, profiles, operational flags and unknown internal fields. Geometry validation cannot guarantee topology repair, printability or bounded CPU time. Heavy work runs in bounded threads with fail-fast admission and a slicer deadline, but there is no hard global request/geometry deadline. Frontend Nginx now limits per-IP/global rates and active API requests using exact trusted-peer identity; receive timeouts reject inactivity, not continuously slow uploads. Real NPM peer/header/edge policies and load validation remain pending. API diagnostics omit raw exceptions and submitted validation values; infrastructure access logs can still contain IPs/query strings. Public labels, compatibility and final prices are intentional disclosures. Quantity is bounded before geometry work. Shared workspaces preserve immediate cleanup and recover recognized unlocked orphans; unrecognized/legacy or incomplete-metadata directories require explicit operator review. This is not a disk quota or secure-erasure guarantee. MM-007 validates an external backend-only commercial snapshot, requires it in production and excludes private inputs from images; actual operator pricing approval and deployment/load validation remain pending. CORS, schema hiding and rate limiting are not authentication or absolute DDoS protection.

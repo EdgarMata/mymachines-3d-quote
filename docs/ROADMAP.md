@@ -1,6 +1,6 @@
 # Roadmap — MVP release gates
 
-## MM-010B.2 progress and next commercial gate
+## MM-010C.1 and next commercial gate
 
 Local-only lead capture now includes both voluntary actions, bounded private STL
 retention for manufacturing, schema migration, idempotency, privacy evidence and
@@ -8,11 +8,13 @@ held delivery events. Anonymous quotation remains free without registration.
 Production actions remain hard-disabled; never expose a development preview to
 actual traffic. See [Commercial requests](COMMERCIAL_REQUESTS.md).
 
-Next implement a dedicated reliable delivery worker, approved transactional email
-and the small Odoo module with destination idempotency, reconciliation, least
-privilege/multi-company isolation and privacy/ownership/abuse controls. Review the
-production capability gate only after delivery exists and is validated. MM-011
-remains mandatory before public launch; remaining MM-008B tests are not passed.
+MM-010C.1 adds the [Odoo 18 Community CRM addon](ODOO_INTEGRATION.md) with
+destination idempotency, receipt lookup and a company/team mapping per
+installation. MM-010C.2 is the dedicated delivery worker with bounded retries,
+reconciliation and recovery. Transactional email and production
+privacy/ownership/abuse controls remain pending. Review the production capability
+gate only after delivery exists and is validated. MM-011 remains mandatory before
+public launch, and the remaining MM-008B tests are pending.
 
 ## Current baseline and approved commercial milestones
 
@@ -30,11 +32,10 @@ estimates alongside MyMachines lead generation.
   of validated switches, bounded private SQLite metadata, authoritative provenance,
   expiring hashed tokens and truthful public capabilities. All integrations default
   off. No anonymous STL/G-code archive. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).
-- **Next MM-010 milestones:** approve contact/privacy/retention contracts; implement
-  Email Me This Estimate and Request a Manufacturing Quote with idempotent durable
-  delivery events; then transactional email and the direct Odoo worker/module.
-  Validate outage recovery, multi-company isolation, duplicate prevention, deletion
-  and abuse controls before enabling each action. No actual delivery in B.1.
+- **Next MM-010 milestones:** implement the direct Odoo worker and transactional
+  email. Approve the production contact/privacy/retention contracts and validate
+  outage recovery, multi-company isolation, duplicate prevention, deletion and
+  abuse controls before enabling each action.
 - **MM-011 — Protected Settings Panel: mandatory before public launch.** Manage
   commercial/material/machine/energy/labour/maintenance/amortization costs, margins,
   minimum orders, machine availability, print profiles, integrations, analytics and

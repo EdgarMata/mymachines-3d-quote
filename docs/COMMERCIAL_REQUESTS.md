@@ -1,5 +1,9 @@
 # Commercial requests — MM-010B.2
 
+The [Odoo 18 Community addon](ODOO_INTEGRATION.md) implements the CRM destination
+in MM-010C.1. The source-side schema and activation boundary below still apply
+while the MM-010C.2 delivery worker is pending.
+
 ## Scope and production gate
 
 Free anonymous estimates remain independent of voluntary contact capture. The

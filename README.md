@@ -84,7 +84,9 @@ a private, authoritative estimate summary for 24 hours with a separate expiring
 authorization token, without retaining anonymous STL or G-code files. MM-010B.2 adds opt-in local preview contact forms and transactional held
 delivery events; manufacturing requests may explicitly retain their matching
 original STL privately. Production actions remain hard-disabled until delivery
-integrations exist. No Odoo delivery, email sending or analytics is implemented. See
+integrations exist. The [Odoo 18 Community addon](docs/ODOO_INTEGRATION.md)
+provides the authenticated CRM destination. The quote application's delivery
+worker, email sending and analytics remain pending. See
 [Commercial requests](docs/COMMERCIAL_REQUESTS.md) and
 [Commercial foundation](docs/COMMERCIAL_FOUNDATION.md) for private storage,
 configuration, limits and failure behavior. Estimates remain free of mandatory
