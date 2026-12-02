@@ -14,12 +14,12 @@ import threading
 import time
 import uuid
 
-from app.api_models import SuccessfulEstimate
+from app.services.commercial_schema import migrate_delivery, migrate_leads
 from app.services.estimate_inputs import canonical_json, digest
 
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MAX_PAYLOAD_BYTES = 65536
 
 
@@ -75,7 +75,7 @@ class EstimateStore:
                     raise ValueError("Storage files must be private regular files.")
             connection = sqlite3.connect(f"/proc/self/fd/{directory}/estimates.sqlite3",
                                          timeout=0.1, isolation_level=None)
-            if connection.execute("PRAGMA user_version").fetchone()[0] not in {0, 1, SCHEMA_VERSION}:
+            if connection.execute("PRAGMA user_version").fetchone()[0] not in {0, 1, 2, SCHEMA_VERSION}:
                 raise ValueError("Unsupported commercial schema version.")
             connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("PRAGMA secure_delete=ON")
@@ -103,10 +103,14 @@ class EstimateStore:
                     connection.execute("PRAGMA user_version=1")
                     version = 1
                 if version == 1:
-                    from app.services.lead_requests import migrate_leads
                     migrate_leads(connection)
                     connection.execute("PRAGMA user_version=2")
-                elif version != SCHEMA_VERSION:
+                    version = 2
+                if version == 2:
+                    migrate_delivery(connection)
+                    connection.execute("PRAGMA user_version=3")
+                    version = 3
+                if version != SCHEMA_VERSION:
                     raise ValueError("Unsupported commercial schema version.")
                 connection.execute("COMMIT")
             except BaseException:
@@ -120,11 +124,16 @@ class EstimateStore:
 
     def _expire(self, connection, now):
         batch = self.settings.cleanup_batch_size
-        connection.execute("DELETE FROM manufacturing_files WHERE request_id IN ("
-                           "SELECT request_id FROM manufacturing_files WHERE expires_at<=? ORDER BY expires_at LIMIT ?)",
-                           (now, batch))
-        connection.execute("DELETE FROM lead_requests WHERE id IN ("
-                           "SELECT id FROM lead_requests WHERE expires_at<=? ORDER BY expires_at LIMIT ?)", (now, batch))
+        # Pin source evidence through delivery and manual review. A failed
+        # delivery can be replayed, so it remains unresolved until it succeeds.
+        for table, key in (("manufacturing_files", "request_id"), ("lead_requests", "id")):
+            connection.execute(
+                f"DELETE FROM {table} WHERE {key} IN (SELECT source.{key} FROM {table} source "
+                "WHERE source.expires_at <= ? AND NOT EXISTS (SELECT 1 FROM delivery_events event "
+                f"WHERE event.request_id=source.{key} AND event.target='odoo' AND event.status!='delivered') "
+                "ORDER BY source.expires_at LIMIT ?)",
+                (now, batch),
+            )
         removed = connection.execute(
             "DELETE FROM estimate_snapshots WHERE reference IN (SELECT reference FROM estimate_snapshots "
             "WHERE expires_at <= ? ORDER BY expires_at LIMIT ?)", (now, batch),
@@ -149,6 +158,8 @@ class EstimateStore:
                 raise
 
     def save(self, result, contents, inputs, now=None):
+        from app.api_models import SuccessfulEstimate
+
         now = int(time.time()) if now is None else now
         expires = now + self.settings.retention_seconds
         # Explicit projection: no raw slicer dictionaries or arbitrary future fields.

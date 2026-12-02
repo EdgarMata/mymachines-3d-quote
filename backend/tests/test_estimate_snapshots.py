@@ -116,7 +116,7 @@ class TestEstimateStore(SnapshotCase):
         self.assertEqual(len(payload["provenance"]["profiles_sha256"]), 3)
         self.assertEqual(payload["provenance"]["application"]["version"], main.APP_VERSION)
         with self.store.connect() as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
             created, expires = connection.execute("SELECT created_at, expires_at FROM estimate_snapshots").fetchone()
         self.assertEqual((created, expires), (100, 86500))
         self.assertEqual(self.settings.storage_dir.stat().st_mode & 0o777, 0o700)

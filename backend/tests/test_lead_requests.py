@@ -177,7 +177,7 @@ class TestLeadRequests(SnapshotCase):
             connection.execute("DROP TRIGGER reject_event")
         self.assertEqual(self.manufacturing().status_code, 202)
 
-    def test_retention_keeps_commercial_snapshot_after_anonymous_expiry_then_cascades(self):
+    def test_retention_pins_unresolved_delivery_until_success_then_cascades(self):
         response = self.manufacturing()
         self.assertEqual(response.status_code, 202)
         now = int(time.time())
@@ -187,6 +187,10 @@ class TestLeadRequests(SnapshotCase):
         with self.store.connect() as connection:
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM configuration_revisions").fetchone()[0], 1)
         self.store.cleanup(now=now + 90 * 86400 + 1)
+        self.assertEqual(self.counts(), (1, 2, 1))
+        with self.store.connect() as connection:
+            connection.execute("UPDATE delivery_events SET status='delivered' WHERE target='odoo'")
+        self.store.cleanup(now=now + 90 * 86400 + 2)
         self.assertEqual(self.counts(), (0, 0, 0))
         with self.store.connect() as connection:
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM request_idempotency").fetchone()[0], 0)
@@ -195,6 +199,8 @@ class TestLeadRequests(SnapshotCase):
         settings = replace(self.settings, manufacturing_retention_seconds=1, cleanup_batch_size=1)
         with patch.object(main, "commercial_features", settings):
             self.assertEqual(self.manufacturing(data={**self.data, "privacy_notice_version": privacy_version(settings)}).status_code, 202)
+        with self.store.connect() as connection:
+            connection.execute("UPDATE delivery_events SET status='delivered' WHERE target='odoo'")
         self.store.cleanup(now=int(time.time()) + 2)
         self.assertEqual(self.counts(), (1, 2, 0))
 
@@ -269,9 +275,18 @@ class TestLeadRequests(SnapshotCase):
         for index in range(3):
             data = {**self.data, "email": f"synthetic{index}@example.com"}
             self.assertEqual(self.email(data=data, headers={**self.headers, "Idempotency-Key": f"synthetic-key-{index:04}"}).status_code, 202)
+        with self.store.connect() as connection:
+            connection.execute(
+                "UPDATE delivery_events SET status='delivered' WHERE id IN ("
+                "SELECT id FROM delivery_events WHERE target='odoo' ORDER BY id LIMIT 2)"
+            )
         store = EstimateStore(replace(self.settings, cleanup_batch_size=1))
-        store.cleanup(now=int(time.time()) + 90 * 86400 + 1)
+        now = int(time.time()) + 90 * 86400 + 1
+        store.cleanup(now=now)
         self.assertEqual(self.counts(), (2, 4, 0))
+        store.cleanup(now=now)
+        store.cleanup(now=now)
+        self.assertEqual(self.counts(), (1, 2, 0))
 
     def test_duplicate_authorization_headers_cannot_authorize(self):
         headers = [("Authorization", self.headers["Authorization"]),

@@ -129,3 +129,40 @@ jobs:
       - name: Stop application
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+  commercial-delivery:
+    name: Odoo addon and commercial delivery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Validate delivery Compose overlay
+        env:
+          COMMERCIAL_STORAGE_HOST_PATH: /ci/private/storage
+          COMMERCIAL_ODOO_CONFIG_HOST_PATH: /ci/private/odoo.json
+          COMMERCIAL_DELIVERY_NETWORK: ci-private-odoo
+          QUOTE_IMAGE_TAG: ci-check
+          PRICING_CONFIG_HOST_PATH: /ci/private/pricing.json
+          NGINX_TRUSTED_PROXIES_FILE: /ci/private/trusted-proxies.conf
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.delivery.yml --profile commercial-delivery config --quiet
+          docker compose -f docker-compose.prod.yml -f docker-compose.delivery.yml --profile commercial-delivery config --quiet
+
+      - name: Build unprivileged delivery image
+        run: docker build -f backend/worker.Dockerfile -t quote-ci-delivery .
+
+      - name: Run focused worker tests without external network access
+        run: |
+          docker run --rm --pull=never --network none --read-only \
+            --cpus 1 --memory 192m --pids-limit 48 --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:uid=10001,gid=10001,mode=0700,size=16m \
+            --mount "type=bind,source=$PWD/backend/tests,target=/tests,readonly" \
+            quote-ci-delivery python -m unittest discover -s /tests -p test_commercial_delivery.py -v
+
+      - name: Run addon and worker end-to-end against disposable Odoo
+        run: |
+          docker pull postgres:16
+          docker pull odoo:18.0
+          odoo_addons/run_tests.sh --worker-image quote-ci-delivery

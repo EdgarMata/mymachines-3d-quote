@@ -1,12 +1,20 @@
 # Architecture
 
+## MM-010C.2 — private delivery worker
+
+The opt-in Compose service uses the same private SQLite store as the quote API.
+Schema 3 adds atomic leases, immutable request payloads and private receipts.
+The worker releases SQLite before authenticated XML-RPC and reconciles ambiguous
+results with the addon. Unresolved Odoo events hold their source requests and
+files beyond ordinary expiry. The worker has no public HTTP surface and the
+production capability gate remains closed. See [Commercial delivery](COMMERCIAL_DELIVERY.md).
+
 ## MM-010C.1 — Odoo CRM destination
 
 The separate Odoo 18 Community addon accepts authenticated requests through
 Odoo's object RPC. An administrator maps a dedicated user and installation to
 one company/team. CRM changes and receipts commit together in PostgreSQL.
-The quotation application retains its local SQLite event store, with the
-delivery worker planned for MM-010C.2. See [Odoo integration](ODOO_INTEGRATION.md).
+The quotation application retains its local SQLite event store. See [Odoo integration](ODOO_INTEGRATION.md).
 
 ## MM-010B.2 — voluntary commercial requests
 
@@ -26,9 +34,9 @@ provenance. Capture is optional and disabled by default. Successful estimates ma
 include public reference/token/expiry metadata only after commit; capture failures
 leave the existing price/selection response intact. No STL or G-code is retained.
 The existing admitted worker includes persistence, while sweeps run off-loop.
-The future commercial delivery worker is not implemented. Direct Odoo delivery and
-the `my_3d_quote` module are approved directions; n8n is optional. MM-011's
-protected Settings Panel is a mandatory public-launch gate, not implemented here.
+MM-010B.1 established the local source storage. See MM-010C.1 and MM-010C.2
+above for the direct delivery components. MM-011's protected Settings Panel is
+a mandatory public-launch gate.
 
 ## Components
 - Frontend: React 19, TypeScript, Vite 8, Three.js / React Three Fiber and Drei. Nginx serves the production bundle and proxies `/api/` to FastAPI, stripping the prefix.

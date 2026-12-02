@@ -1,8 +1,9 @@
 # Commercial requests — MM-010B.2
 
-The [Odoo 18 Community addon](ODOO_INTEGRATION.md) implements the CRM destination
-in MM-010C.1. The source-side schema and activation boundary below still apply
-while the MM-010C.2 delivery worker is pending.
+MM-010B.2 implemented local capture and schema 2. MM-010C.2 adds the
+[private Odoo worker and schema 3](COMMERCIAL_DELIVERY.md), which can hold source
+records beyond preview retention while delivery remains unresolved. The
+production forms stay hard-disabled.
 
 ## Scope and production gate
 
@@ -13,8 +14,8 @@ identification is required. This milestone implements local capture, not deliver
 `COMMERCIAL_REQUESTS_ENABLED=false` is an additional startup switch. A true value
 requires lead capture. Even with it true, requests/forms are available **only in
 APP_ENV=development** and only when private storage has capacity. Production
-always advertises false capabilities and returns 404 for both actions. Setting
-ODOO/EMAIL switches cannot bypass this gate: their workers do not exist yet.
+always advertises false capabilities and returns 404 for both actions.
+Delivery switches cannot bypass this gate.
 Do not expose a development preview externally or change the deployed instance
 to development mode. No VPS, Odoo or production activation is part of this stage.
 
@@ -78,7 +79,7 @@ preserving snapshots and authorization. New tables:
   keys that naturally deduplicate are also bound, so they cannot later be reused
   to create another action with different data.
 - `delivery_events`: exactly one event per request/target (`email`, `odoo`), initially
-  `awaiting_integration`, attempts=0. No dispatcher or network call exists.
+  `awaiting_integration`, attempts=0. Delivery takes place in the optional separate worker.
 - `manufacturing_files`: private original STL BLOB, SHA-256, byte count and expiry,
   linked to the request with cascading deletion.
 
@@ -92,8 +93,8 @@ remains 64 MiB). No network database, dependency or plugin framework is introduc
 
 Authorization and expiry are checked again inside the write transaction. Replays
 with the same normalized data return the same receipt and do not duplicate events
-or files. Conflicting data returns 409. This is capture idempotency, not an
-exactly-once email/CRM delivery guarantee. Later workers must implement destination
+or files. Conflicting data returns 409. These rules cover capture. The Odoo
+addon and worker provide destination
 idempotency, retries and reconciliation. Natural identity is scoped to the same
 estimate; this does not merge contacts across estimates or prove email ownership.
 
@@ -131,8 +132,9 @@ budgets with the SQLite limit and available private disk space.
 
 The existing off-loop startup/periodic cleaner deletes at most the configured
 batch of expired files and requests per sweep; foreign-key cascades remove their
-events/idempotency mappings. Commercial snapshots survive anonymous snapshot
-expiry while the request is retained; their revision remains referenced. Shorter
+events/idempotency mappings. Commercial snapshots survive anonymous snapshot expiry while the request is
+retained. Their revision remains referenced. With schema 3, expiry holds the
+request and file while its Odoo event is unresolved. After resolution, shorter
 file retention can remove the model while retaining the request. Disabled capture,
 locks, downtime, I/O errors and backlogs can postpone deletion. SQLite secure_delete
 is not physical secure erasure; copies/backups need their own policy. Anonymous
@@ -172,14 +174,11 @@ log policies still require review, especially for malicious query strings.
 
 ## Remaining release gates
 
-No email ownership verification, public receipt lookup, consent withdrawal portal,
-CRM deduplication, delivery worker or production-ready privacy notice exists yet.
-Do not enable this preview to accept actual commercial traffic. Next implement
-the reliable dedicated delivery worker and destination idempotency with approved
-email/Odoo credentials, least privilege, multi-company isolation, abuse/ownership
-controls, retry/reconciliation and privacy procedures. Only then review removing
-the hard production gate. MM-011 remains mandatory before public launch. No
-deployment, VPS access, Odoo change, image publication or source commit is implied.
+Email ownership verification, public receipt lookup, consent withdrawal and an
+approved production notice are still pending. MM-010C.3 must validate private
+Odoo activation with approved credentials, network and retention controls.
+See [Commercial delivery](COMMERCIAL_DELIVERY.md). MM-011 remains mandatory
+before public launch.
 
 
 ## Local verification

@@ -162,14 +162,11 @@ Only a manufacturing request can promote a lead. Late email requests record
 their own receipt without changing an existing opportunity.
 [Odoo 18 object RPC transaction handling](https://github.com/odoo/odoo/blob/18.0/odoo/service/model.py)
 
-MM-010C.2 needs a private dedicated worker with bounded leases, delivery
-timeouts, capped backoff and stable IDs and payloads across retries and
-restarts. Persist only bounded, non-sensitive failure status locally.
-Reconcile uncertain outcomes using `get_request_status` and route permanent
-failures to an operator. Avoid logging contacts, secrets and raw RPC
-faults. Use stable IDs across worker hosts, revoke expired keys, and apply
-limits and rate controls at the private RPC ingress. Add recovery and end-to-end
-integration tests before considering production capabilities.
+The [private MM-010C.2 worker](COMMERCIAL_DELIVERY.md) preserves delivery
+identities and payloads through leases, timeout recovery and restarts. It uses
+`get_request_status` to reconcile uncertain outcomes and exposes bounded
+operational state for permanent failures. Private ingress and key lifecycle
+controls belong to the activation procedure.
 
 ## Validation and limitations
 

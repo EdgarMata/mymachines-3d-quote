@@ -1,0 +1,67 @@
+# Optional overlay. Use only with a private, approved commercial datastore.
+x-commercial-storage: &commercial-storage
+  type: bind
+  source: ${COMMERCIAL_STORAGE_HOST_PATH:?Set a private shared SQLite directory}
+  target: /private/quote
+  bind:
+    create_host_path: false
+
+services:
+  backend:
+    user: "10001:10001"
+    environment:
+      COMMERCIAL_STORAGE_DIR: /private/quote
+      COMMERCIAL_LEAD_CAPTURE_ENABLED: ${COMMERCIAL_LEAD_CAPTURE_ENABLED:-false}
+      COMMERCIAL_REQUESTS_ENABLED: "false"
+      COMMERCIAL_MAX_DATABASE_BYTES: ${COMMERCIAL_MAX_DATABASE_BYTES:-67108864}
+    volumes:
+      - *commercial-storage
+    tmpfs:
+      - /project/tmp:uid=10001,gid=10001,mode=0700,size=512m
+
+  commercial-delivery:
+    profiles: [commercial-delivery]
+    init: true
+    build:
+      context: .
+      dockerfile: backend/worker.Dockerfile
+    environment:
+      APP_ENV: production
+      COMMERCIAL_STORAGE_DIR: /private/quote
+      COMMERCIAL_ODOO_CONFIG_FILE: /run/secrets/odoo.json
+      COMMERCIAL_ODOO_ENABLED: ${COMMERCIAL_ODOO_ENABLED:-false}
+      COMMERCIAL_MAX_DATABASE_BYTES: ${COMMERCIAL_MAX_DATABASE_BYTES:-67108864}
+    volumes:
+      - *commercial-storage
+      - type: bind
+        source: ${COMMERCIAL_ODOO_CONFIG_HOST_PATH:?Set a worker-only private Odoo JSON file}
+        target: /run/secrets/odoo.json
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [odoo_delivery]
+    read_only: true
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=0700,size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.5
+    mem_limit: 192m
+    pids_limit: 32
+    stop_grace_period: 10s
+    restart: "on-failure:5"
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.commercial_worker", "health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "3"
+
+networks:
+  odoo_delivery:
+    external: true
+    name: ${COMMERCIAL_DELIVERY_NETWORK:?Set the dedicated private Odoo delivery network}

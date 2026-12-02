@@ -14,16 +14,16 @@ and a small `my_3d_quote` module in later milestones. n8n is optional.
 
 MM-010B.1 implemented configuration and local snapshots. MM-010B.2 adds optional
 local preview forms, contacts and durable held events. The MM-010C.1 CRM addon
-is a separate destination. The source-side worker, email sending, analytics,
-public snapshot retrieval and administrator editing remain unimplemented.
-Reserved provider switches cannot activate delivery.
+is a separate destination. The [private Odoo worker](COMMERCIAL_DELIVERY.md)
+delivers from the source outbox only when explicitly enabled. Email sending,
+analytics, public snapshot retrieval and administrator editing remain pending.
 
 All switches are strict true/false environment settings, loaded once at startup:
 
 | Setting | Default | Current behavior |
 | --- | --- | --- |
 | `COMMERCIAL_LEAD_CAPTURE_ENABLED` | `false` | Save successful estimate metadata, never model files |
-| `COMMERCIAL_ODOO_ENABLED` | `false` | Reserved intent; no connection or credentials |
+| `COMMERCIAL_ODOO_ENABLED` | `false` | Enables delivery in the separate worker when provisioned privately |
 | `COMMERCIAL_EMAIL_ENABLED` | `false` | Reserved intent; no sending |
 | `COMMERCIAL_ANALYTICS_ENABLED` | `false` | Reserved intent; no provider or tracking |
 | `COMMERCIAL_CAMPAIGN_ATTRIBUTION_ENABLED` | `false` | Reserved intent; no collection |
@@ -63,14 +63,14 @@ Do not use network filesystems or share an Odoo database/directory.
 | `COMMERCIAL_CLEANUP_INTERVAL_SECONDS` | 300 | Periodic sweep interval |
 
 Limits require positive ASCII integers of at most twelve digits. The database
-budget must be at least 131072 bytes to accommodate schema-2/index overhead. A
+budget must be at least 131072 bytes to accommodate schema/index overhead. A
 snapshot payload is independently capped at 65536 UTF-8 bytes: stored data is a
 small structured summary, not arbitrary slicer output. SQLite waits at most
 100ms for each busy lock; transactions and connections are short-lived. There is
 no automatic write retry and no SQLite connection shared between threads.
 
 `BEGIN IMMEDIATE` serializes schema migration and writes across processes.
-Schema version 0 migrates an empty database through version 1 to version 2 via
+Schema version 0 migrates an empty database through versions 1, 2 and 3 via
 `PRAGMA user_version`; unknown/newer versions and unrecognized existing tables
 are rejected without attempting downgrade. The version is rechecked under the
 write lock. Future migrations must be explicit, sequential and tested.
@@ -167,9 +167,8 @@ Existing immediate STL/G-code deletion and MM-004 orphan recovery are unchanged.
 
 B.2 provides local request/contact forms and durable held events. MM-010C.1
 provides the [Odoo CRM destination addon](ODOO_INTEGRATION.md). Next: approved
-production privacy/ownership controls, email delivery and the dedicated direct
-Odoo worker with reconciliation and recovery. No provider abstraction or generic
-plugin framework is needed.
+production privacy/ownership controls, private Odoo worker activation and email
+delivery. The delivery worker uses the direct Odoo contract.
 MM-011 is mandatory before public launch: authenticated settings, validated
 immutable pricing/catalogue/profile revisions, audit, import/export without
 secrets, rollback and atomic activation with each active estimate pinned to one

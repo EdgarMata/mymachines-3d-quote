@@ -2,7 +2,16 @@
 # Run only against new disposable containers with no published ports or external route.
 set -euo pipefail
 
+worker_image=""
+if [[ $# -eq 2 && $1 == --worker-image ]]; then
+    worker_image=$2
+elif [[ $# -ne 0 ]]; then
+    echo "Usage: $0 [--worker-image LOCAL_IMAGE]" >&2
+    exit 2
+fi
+
 addons=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repository=$(dirname -- "$addons")
 prefix="my-3d-quote-test-$$-${RANDOM}"
 network="$prefix"
 postgres="$prefix-pg"
@@ -12,6 +21,11 @@ password=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
 
 # The caller pulls/approves these images before running this harness.
 docker image inspect odoo:18.0 postgres:16 >/dev/null
+http_interface=127.0.0.1
+if [[ -n $worker_image ]]; then
+    docker image inspect "$worker_image" >/dev/null
+    http_interface=0.0.0.0
+fi
 docker network create --internal "$network" >/dev/null
 cleanup() {
     docker stop -t 5 "$init" "$odoo" "$postgres" >/dev/null 2>&1 || true
@@ -22,15 +36,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 docker run --detach --rm --pull=never --name "$postgres" --network "$network" \
-    --network-alias db --tmpfs /var/lib/postgresql/data -e POSTGRES_USER=odoo \
+    --network-alias db --cpus 1 --memory 768m --pids-limit 128 --tmpfs /var/lib/postgresql/data:size=512m -e POSTGRES_USER=odoo \
     -e "POSTGRES_PASSWORD=$password" postgres:16 >/dev/null
 
-odoo_args=(--rm --pull=never --network "$network" -e HOST=db -e USER=odoo -e "PASSWORD=$password"
+odoo_args=(--rm --pull=never --network "$network" --cpus 2 --memory 2g --pids-limit 128 -e HOST=db -e USER=odoo -e "PASSWORD=$password"
     --mount "type=bind,source=$addons,target=/mnt/extra-addons,readonly")
 docker run --name "$init" "${odoo_args[@]}" odoo:18.0 odoo -d quote_test -i my_3d_quote --without-demo=all \
     --test-enable --test-tags /my_3d_quote --stop-after-init --http-interface=127.0.0.1 --max-cron-threads=0
-docker run --detach --name "$odoo" "${odoo_args[@]}" odoo:18.0 odoo -d quote_test \
-    --http-interface=127.0.0.1 --max-cron-threads=0 >/dev/null
+docker run --detach --name "$odoo" --network-alias odoo "${odoo_args[@]}" odoo:18.0 odoo -d quote_test \
+    --http-interface="$http_interface" --max-cron-threads=0 >/dev/null
 
 # The HTTP round trip stays inside the Odoo container.
 docker exec "$odoo" python3 -c '
@@ -52,3 +66,13 @@ with xmlrpc.client.ServerProxy("http://127.0.0.1:8069/xmlrpc/2/common") as proxy
 docker exec -i "$odoo" sh -c 'odoo shell --no-http -d quote_test --db_host="$HOST" --db_user="$USER" --db_password="$PASSWORD"' \
     < "$addons/my_3d_quote/tests/seed_rpc.py"
 docker exec "$odoo" python3 /mnt/extra-addons/my_3d_quote/tests/rpc_scenario.py
+
+if [[ -n $worker_image ]]; then
+    # Keep the disposable key in a pipe between the two test containers.
+    docker exec "$odoo" cat /tmp/mm010c1-rpc.json |
+        docker run --interactive --rm --pull=never --init --network "$network" --read-only \
+            --cpus 1 --memory 192m --pids-limit 32 --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:uid=10001,gid=10001,mode=0700,size=16m -e PYTHONPATH=/app \
+            --mount "type=bind,source=$repository/backend/tests,target=/tests,readonly" \
+            "$worker_image" python /tests/commercial_delivery_e2e.py
+fi

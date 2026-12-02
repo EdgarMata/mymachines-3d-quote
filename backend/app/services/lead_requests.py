@@ -18,7 +18,8 @@ PRIVACY_VERSION = "commercial-preview-v1"
 PRIVACY_TEXT = (
     "This local preview stores your contact details and estimate to prepare the request you select. "
     "Manufacturing requests also store your original STL for technical review. "
-    "Requests and manufacturing files expire after the configured retention period. "
+    "Requests and manufacturing files have a configured retention period. "
+    "An unresolved Odoo delivery can hold them beyond that period. "
     "No email or CRM delivery is active yet. Marketing permission is optional and separate. "
     "This preview notice must be reviewed before production activation."
 )
@@ -119,31 +120,8 @@ def parse_lead(raw, kind):
 
 
 def preview_enabled(settings):
-    # No operator switch can pretend that an unimplemented delivery worker exists.
+    # The private worker does not authorize public commercial capture.
     return settings.lead_capture and settings.requests and load_api_settings().environment == "development"
-
-
-def migrate_leads(connection):
-    connection.execute("CREATE TABLE lead_requests ("
-                       "id TEXT PRIMARY KEY, estimate_reference TEXT NOT NULL, kind TEXT NOT NULL,"
-                       "email_identity TEXT NOT NULL, idempotency_hash TEXT NOT NULL, fingerprint TEXT NOT NULL,"
-                       "created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,"
-                       "configuration_revision TEXT NOT NULL REFERENCES configuration_revisions(id),"
-                       "promotes_request_id TEXT, contact_json TEXT NOT NULL, snapshot_json TEXT NOT NULL,"
-                       "UNIQUE(estimate_reference, idempotency_hash), UNIQUE(estimate_reference, kind, email_identity))")
-    connection.execute("CREATE INDEX lead_expiration ON lead_requests(expires_at)")
-    connection.execute("CREATE INDEX lead_revision ON lead_requests(configuration_revision)")
-    connection.execute("CREATE TABLE request_idempotency (estimate_reference TEXT NOT NULL, key_hash TEXT NOT NULL,"
-                       "request_id TEXT NOT NULL REFERENCES lead_requests(id) ON DELETE CASCADE,"
-                       "fingerprint TEXT NOT NULL, PRIMARY KEY(estimate_reference,key_hash))")
-    connection.execute("CREATE TABLE delivery_events (id TEXT PRIMARY KEY, request_id TEXT NOT NULL "
-                       "REFERENCES lead_requests(id) ON DELETE CASCADE, target TEXT NOT NULL, "
-                       "status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, "
-                       "UNIQUE(request_id, target))")
-    connection.execute("CREATE TABLE manufacturing_files (request_id TEXT PRIMARY KEY REFERENCES lead_requests(id) "
-                       "ON DELETE CASCADE, sha256 TEXT NOT NULL, size_bytes INTEGER NOT NULL, "
-                       "expires_at INTEGER NOT NULL, contents BLOB NOT NULL)")
-    connection.execute("CREATE INDEX file_expiration ON manufacturing_files(expires_at)")
 
 
 def authorized_snapshot(connection, reference, token, now):
@@ -243,7 +221,7 @@ def create_lead(settings, kind, data, token, key, contents=None, now=None):
                 connection.execute("INSERT INTO manufacturing_files VALUES (?,?,?,?,?)", (
                     request_id, digest(contents), len(contents), now + settings.manufacturing_retention_seconds, contents))
             for target in ("email", "odoo"):
-                connection.execute("INSERT INTO delivery_events VALUES (?,?,?,?,0)",
+                connection.execute("INSERT INTO delivery_events (id,request_id,target,status) VALUES (?,?,?,?)",
                                    (uuid.uuid4().hex, request_id, target, "awaiting_integration"))
             connection.execute("COMMIT")
             return receipt(request_id)

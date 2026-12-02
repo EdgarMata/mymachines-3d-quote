@@ -1,6 +1,6 @@
 # Roadmap — MVP release gates
 
-## MM-010C.1 and next commercial gate
+## MM-010C.2 and next commercial gate
 
 Local-only lead capture now includes both voluntary actions, bounded private STL
 retention for manufacturing, schema migration, idempotency, privacy evidence and
@@ -10,8 +10,9 @@ actual traffic. See [Commercial requests](COMMERCIAL_REQUESTS.md).
 
 MM-010C.1 adds the [Odoo 18 Community CRM addon](ODOO_INTEGRATION.md) with
 destination idempotency, receipt lookup and a company/team mapping per
-installation. MM-010C.2 is the dedicated delivery worker with bounded retries,
-reconciliation and recovery. Transactional email and production
+installation. MM-010C.2 implements the [private delivery worker](COMMERCIAL_DELIVERY.md)
+with bounded retries, reconciliation and recovery. MM-010C.3 covers private
+deployment qualification and activation. Transactional email and production
 privacy/ownership/abuse controls remain pending. Review the production capability
 gate only after delivery exists and is validated. MM-011 remains mandatory before
 public launch, and the remaining MM-008B tests are pending.
@@ -32,8 +33,8 @@ estimates alongside MyMachines lead generation.
   of validated switches, bounded private SQLite metadata, authoritative provenance,
   expiring hashed tokens and truthful public capabilities. All integrations default
   off. No anonymous STL/G-code archive. See [Commercial foundation](COMMERCIAL_FOUNDATION.md).
-- **Next MM-010 milestones:** implement the direct Odoo worker and transactional
-  email. Approve the production contact/privacy/retention contracts and validate
+- **Next MM-010 milestones:** qualify the private Odoo integration and implement
+  transactional email. Approve the production contact/privacy/retention contracts and validate
   outage recovery, multi-company isolation, duplicate prevention, deletion and
   abuse controls before enabling each action.
 - **MM-011 — Protected Settings Panel: mandatory before public launch.** Manage

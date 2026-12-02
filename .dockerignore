@@ -4,6 +4,7 @@
 !backend/
 backend/**
 !backend/Dockerfile
+!backend/worker.Dockerfile
 !backend/requirements.txt
 !backend/app/
 backend/app/**
