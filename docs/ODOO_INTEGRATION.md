@@ -1,7 +1,7 @@
 # Odoo 18 Community CRM integration — MM-010C.1
 
 `odoo_addons/my_3d_quote` is the AGPL-3 Odoo 18 Community addon **My-Instant
-3D Quote**, version `18.0.1.0.0`. It depends on `crm`, `mail` and `utm`.
+3D Quote**, version `18.0.1.0.1`. It depends on `crm`, `mail` and `utm`.
 It receives authenticated CRM deliveries through the standard object RPC. The
 quote application still holds its events in SQLite. Enabling or installing the
 addon alone does not dispatch these events or open the production request forms.
@@ -49,6 +49,17 @@ addon alone does not dispatch these events or open the production request forms.
    A failed upgrade calls for recovery using the matching database, filestore
    and code backup. Uninstalling drops the integration ledger and must not be
    used as a delivery rollback.
+
+For recovery from a promotion authorization failure on `18.0.1.0.0`, keep
+delivery paused during the approved upgrade to `18.0.1.0.1`. Verify the
+installed version, the original lead and receipt, and the scoped Portal
+mapping before authorizing a replay. Reconcile the original manufacturing
+request using `get_request_status`. If it is absent, use the worker's
+review and replay commands for the existing event. They retain the
+destination, request identity and prepared payload. After the worker
+reconciles or delivers it, verify both receipts refer to the same
+opportunity. Keep the queue paused for any scope, authorization or
+destination conflict.
 
 ## Data and security model
 
@@ -160,6 +171,13 @@ Under Odoo's repeatable-read isolation, a concurrent stale writer is retried
 by the object RPC service. Database uniqueness remains the final invariant.
 Only a manufacturing request can promote a lead. Late email requests record
 their own receipt without changing an existing opportunity.
+During promotion, the addon flushes pending CRM computations on the bound
+lead inside the existing company-scoped operation. With CRM automation
+active, Odoo can read earlier stored field values such as `lead_properties`
+while recomputing them. Finishing that work before the savepoint closes
+lets the cursor return to the restricted Portal context after the CRM work
+is complete. This uses the original binding and does not change model access
+grants, automation rules or the delivery transaction.
 [Odoo 18 object RPC transaction handling](https://github.com/odoo/odoo/blob/18.0/odoo/service/model.py)
 
 The [private MM-010C.2 worker](COMMERCIAL_DELIVERY.md) preserves delivery
@@ -174,7 +192,9 @@ After obtaining the official `odoo:18.0` and `postgres:16` images, run
 `odoo_addons/run_tests.sh`. It provisions only disposable test resources on a
 Docker internal network, installs the addon, runs Odoo transaction tests and
 exercises concurrent authenticated XML-RPC from within the Odoo container.
-No ports are published. Use synthetic data exclusively.
+The RPC tests also promote a lead across separate calls with an active
+CRM stage automation. Its domain does not match the test lead and it has
+no action. No ports are published. Use synthetic data exclusively.
 
 The addon gives CRM a destination receipt. It does not own retention,
 erasure, verified contact workflows, manual CRM merge policies, file retrieval

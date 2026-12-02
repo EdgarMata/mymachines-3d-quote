@@ -41,7 +41,7 @@ docker run --detach --rm --pull=never --name "$postgres" --network "$network" \
 
 odoo_args=(--rm --pull=never --network "$network" --cpus 2 --memory 2g --pids-limit 128 -e HOST=db -e USER=odoo -e "PASSWORD=$password"
     --mount "type=bind,source=$addons,target=/mnt/extra-addons,readonly")
-docker run --name "$init" "${odoo_args[@]}" odoo:18.0 odoo -d quote_test -i my_3d_quote --without-demo=all \
+docker run --name "$init" "${odoo_args[@]}" odoo:18.0 odoo -d quote_test -i my_3d_quote,base_automation --without-demo=all \
     --test-enable --test-tags /my_3d_quote --stop-after-init --http-interface=127.0.0.1 --max-cron-threads=0
 docker run --detach --name "$odoo" --network-alias odoo "${odoo_args[@]}" odoo:18.0 odoo -d quote_test \
     --http-interface="$http_interface" --max-cron-threads=0 >/dev/null

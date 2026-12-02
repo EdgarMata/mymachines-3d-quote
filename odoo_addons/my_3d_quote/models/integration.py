@@ -173,7 +173,9 @@ class QuoteInstallation(models.Model):
         previous_stage = lead.stage_id
         # Native CRM can recompute the team when type changes for an assigned user.
         lead.write({"type": "opportunity", "team_id": self.team_id.id})
-        lead.flush_recordset(["type", "team_id", "company_id", "stage_id"])
+        # CRM automation reads the old values of deferred fields on recompute.
+        # Flush this lead before the savepoint falls back to the Portal RPC context.
+        lead.flush_recordset()
         if (lead.type != "opportunity" or lead.team_id != self.team_id or lead.company_id != self.company_id
                 or (previous_stage and lead.stage_id != previous_stage)):
             raise DestinationChanged

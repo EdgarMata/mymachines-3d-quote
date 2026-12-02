@@ -1,5 +1,22 @@
 # Project status — 2026-12-02
 
+## MM-010C.3C.4-FIX — CRM promotion with active automation
+
+- Reproduced the Portal read denial on the matching Odoo image in two
+  independent RPC transactions. The promotion savepoint flushed a deferred
+  `lead_properties` computation in the restricted RPC environment. Native
+  automation read the old field value before evaluating any action. An
+  active, action-free stage rule reproduced the error. The neutralized
+  validation database had its CRM automations disabled.
+- Version `18.0.1.0.1` flushes the bound lead in the existing scoped CRM
+  context before the savepoint closes. Nine addon tests, authenticated RPC
+  tests with active automation and 17 focused worker tests passed.
+- Upgraded the isolated copy and reconciled the same failed manufacturing
+  event with its original request identity and payload. The same lead became
+  an opportunity, both receipts reconciled, and duplicate delivery preserved
+  the manual stage, notes and contact. Portal access and company isolation
+  checks passed. Production upgrade and replay still require approval.
+
 ## MM-010C.2 — private Odoo delivery worker
 
 - Implemented SQLite schema 3, atomic leases, immutable delivery payloads,

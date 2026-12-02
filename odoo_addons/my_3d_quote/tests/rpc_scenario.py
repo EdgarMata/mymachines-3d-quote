@@ -34,6 +34,20 @@ def race(*deliveries):
         return list(pool.map(send, deliveries))
 
 
+# Use separate RPC transactions so the Portal environment owns the cursor flush.
+email = request(installation)
+quote = request(installation, "manufacturing_quote", email["estimate_reference"])
+created = call("receive_request", email)
+assert created["status"] == "processed" and created["crm_type"] == "lead"
+promoted = call("receive_request", quote)
+assert promoted["status"] == "processed" and promoted["crm_type"] == "opportunity"
+assert promoted["crm_id"] == created["crm_id"]
+for payload in (email, quote):
+    duplicate = call("receive_request", payload)
+    assert duplicate == call("get_request_status", installation, payload["request_reference"])
+    assert duplicate["status"] == "already_processed"
+    assert duplicate["crm_id"] == created["crm_id"] and duplicate["crm_type"] == "opportunity"
+
 for _ in range(5):
     email = request(installation)
     quote = request(installation, "manufacturing_quote", email["estimate_reference"])
@@ -67,4 +81,4 @@ except xmlrpc.client.Fault as fault:
 else:
     raise AssertionError("Malformed request accepted")
 
-print("XML-RPC authentication, direct-access rejection and five concurrent promotion/replay scenarios passed.")
+print("XML-RPC CRM automation promotion, authentication, direct-access rejection and five concurrent scenarios passed.")
