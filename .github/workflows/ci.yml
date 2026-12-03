@@ -159,7 +159,7 @@ jobs:
             --cpus 1 --memory 192m --pids-limit 48 --cap-drop ALL --security-opt no-new-privileges \
             --tmpfs /tmp:uid=10001,gid=10001,mode=0700,size=16m \
             --mount "type=bind,source=$PWD/backend/tests,target=/tests,readonly" \
-            quote-ci-delivery python -m unittest discover -s /tests -p test_commercial_delivery.py -v
+            quote-ci-delivery python -m unittest discover -s /tests -p "test_*delivery.py" -v
 
       - name: Run addon and worker end-to-end against disposable Odoo
         run: |

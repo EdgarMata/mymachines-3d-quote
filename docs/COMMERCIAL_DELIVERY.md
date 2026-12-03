@@ -161,3 +161,9 @@ key rotation, interruption, replay and record reconciliation before any private
 activation. Source-side production forms remain behind their existing gate.
 Delivery to Odoo is asynchronous. Email, verified mailbox ownership, erasure
 automation, production ingress policy and public activation remain separate.
+
+## Transactional email
+
+See [Transactional email](TRANSACTIONAL_EMAIL.md) for role-specific email
+admission, worker commands and native Odoo mail queue reconciliation. The CRM
+worker commands continue to report only CRM delivery events.

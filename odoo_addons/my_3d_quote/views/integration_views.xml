@@ -27,6 +27,16 @@
                         <field name="team_id" readonly="id" domain="[('company_id', '=', company_id), ('use_leads', '=', True), ('use_opportunities', '=', True)]" options="{'no_create': True, 'no_open': True}"/>
                         <field name="integration_user_id" domain="[('share', '=', True), ('company_id', '=', company_id)]" options="{'no_create': True, 'no_open': True}"/>
                     </group>
+                    <group string="Private Transactional Email">
+                        <field name="email_enabled"/>
+                        <field name="email_sender"/>
+                        <field name="email_reply_to"/>
+                        <field name="email_internal_recipient"/>
+                        <field name="email_customer_allowlist"/>
+                        <field name="email_server_id"/>
+                        <field name="email_hourly_limit"/>
+                        <field name="email_policy_reference"/>
+                    </group>
                 </sheet>
             </form>
         </field>

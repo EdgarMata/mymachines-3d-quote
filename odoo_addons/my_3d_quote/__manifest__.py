@@ -1,6 +1,6 @@
 {
     "name": "My-Instant 3D Quote",
-    "version": "18.0.1.0.1",
+    "version": "18.0.2.0.0",
     "summary": "Receive authoritative 3D printing requests in CRM",
     "author": "MyMachines",
     "license": "AGPL-3",

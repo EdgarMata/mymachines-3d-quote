@@ -80,6 +80,8 @@ preserving snapshots and authorization. New tables:
   to create another action with different data.
 - `delivery_events`: exactly one event per request/target (`email`, `odoo`), initially
   `awaiting_integration`, attempts=0. Delivery takes place in the optional separate worker.
+  [Transactional email](TRANSACTIONAL_EMAIL.md) keeps the email event held until
+  approved and adds a separate internal event for admitted manufacturing requests.
 - `manufacturing_files`: private original STL BLOB, SHA-256, byte count and expiry,
   linked to the request with cascading deletion.
 

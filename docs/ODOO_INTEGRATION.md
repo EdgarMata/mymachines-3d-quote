@@ -1,7 +1,7 @@
 # Odoo 18 Community CRM integration — MM-010C.1
 
 `odoo_addons/my_3d_quote` is the AGPL-3 Odoo 18 Community addon **My-Instant
-3D Quote**, version `18.0.1.0.1`. It depends on `crm`, `mail` and `utm`.
+3D Quote**, version `18.0.2.0.0`. It depends on `crm`, `mail` and `utm`.
 It receives authenticated CRM deliveries through the standard object RPC. The
 quote application still holds its events in SQLite. Enabling or installing the
 addon alone does not dispatch these events or open the production request forms.
@@ -186,6 +186,11 @@ identities and payloads through leases, timeout recovery and restarts. It uses
 operational state for permanent failures. Private ingress and key lifecycle
 controls belong to the activation procedure.
 
+MM-010D adds an independent [transactional email queue](TRANSACTIONAL_EMAIL.md)
+with a separate receipt per request and notification role. The shared Portal
+account has no direct mail permissions. The installation email profile is off
+by default.
+
 ## Validation and limitations
 
 After obtaining the official `odoo:18.0` and `postgres:16` images, run
@@ -198,7 +203,7 @@ no action. No ports are published. Use synthetic data exclusively.
 
 The addon gives CRM a destination receipt. It does not own retention,
 erasure, verified contact workflows, manual CRM merge policies, file retrieval
-or transactional email. Align Odoo receipt/CRM retention, deletion and backup
+or mailbox delivery. Align Odoo receipt/CRM retention, deletion and backup
 procedures with the source privacy policy before production use. Deleting CRM
 records leaves the ledger, and pruning the ledger can permit a duplicate after
 a late retry. The native object RPC credential is scoped by Odoo permissions;

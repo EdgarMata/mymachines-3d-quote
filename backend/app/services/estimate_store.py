@@ -127,10 +127,16 @@ class EstimateStore:
         # Pin source evidence through delivery and manual review. A failed
         # delivery can be replayed, so it remains unresolved until it succeeds.
         for table, key in (("manufacturing_files", "request_id"), ("lead_requests", "id")):
+            # Email uses the authoritative metadata only. It never needs a retained STL.
+            pending_targets = "event.target='odoo'"
+            if table == "lead_requests":
+                pending_targets += (
+                    " OR (event.target IN ('email','email_internal') AND event.prepared_payload IS NOT NULL)"
+                )
             connection.execute(
                 f"DELETE FROM {table} WHERE {key} IN (SELECT source.{key} FROM {table} source "
                 "WHERE source.expires_at <= ? AND NOT EXISTS (SELECT 1 FROM delivery_events event "
-                f"WHERE event.request_id=source.{key} AND event.target='odoo' AND event.status!='delivered') "
+                f"WHERE event.request_id=source.{key} AND event.status!='delivered' AND ({pending_targets})) "
                 "ORDER BY source.expires_at LIMIT ?)",
                 (now, batch),
             )

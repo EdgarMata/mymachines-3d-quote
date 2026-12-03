@@ -1,4 +1,4 @@
-"""Odoo-only claims, receipts and recovery over the shared private SQLite store."""
+"""Leased delivery events and recovery over the shared private SQLite store."""
 
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -31,7 +31,8 @@ class Claim:
 
 
 class DeliveryOutbox:
-    def __init__(self, store, destination):
+    def __init__(self, store, destination, target="odoo"):
+        self.target = target
         self.store = store
         self.destination = destination
 
@@ -51,12 +52,12 @@ class DeliveryOutbox:
             row = connection.execute(
                 "SELECT event.id,request_id,prepared_payload,destination,attempts,retry_start_attempt,status "
                 "FROM delivery_events event JOIN lead_requests lead ON lead.id=event.request_id "
-                "WHERE target='odoo' AND "
+                "WHERE target=? AND (target='odoo' OR prepared_payload IS NOT NULL) AND "
                 "((status IN ('awaiting_integration','retry') AND next_attempt_at<=?) "
                 "OR (status='leased' AND lease_until<=?)) "
                 "ORDER BY CASE status WHEN 'leased' THEN lease_until WHEN 'awaiting_integration' THEN lead.created_at "
                 "ELSE next_attempt_at END,event.id LIMIT 1",
-                (now, now),
+                (self.target, now, now),
             ).fetchone()
             if row is None:
                 return None
@@ -75,16 +76,16 @@ class DeliveryOutbox:
             if outcome:
                 connection.execute(
                     "UPDATE delivery_events SET status='manual_review', failure_code=?, "
-                    "lease_token=NULL, lease_until=NULL, updated_at=? WHERE id=? AND target='odoo'",
-                    (outcome, now, event_id),
+                    "lease_token=NULL, lease_until=NULL, updated_at=? WHERE id=? AND target=?",
+                    (outcome, now, event_id, self.target),
                 )
                 return None
             token = secrets.token_hex(16)
             connection.execute(
                 "UPDATE delivery_events SET status='leased', attempts=attempts+1, "
                 "lease_token=?, lease_until=?, prepared_payload=?, destination=?, updated_at=? "
-                "WHERE id=? AND target='odoo'",
-                (token, now + lease_seconds, prepared, self.destination.fingerprint, now, event_id),
+                "WHERE id=? AND target=?",
+                (token, now + lease_seconds, prepared, self.destination.fingerprint, now, event_id, self.target),
             )
             return Claim(event_id, token, request_id, prepared, attempts + 1, attempts + 1 - start)
 
@@ -103,7 +104,7 @@ class DeliveryOutbox:
             raise ValueError("Invalid delivery outcome.")
         if status == "delivered":
             try:
-                receipt = checked_response(receipt, claim.request_id, lookup=False)
+                receipt = self._validate_receipt(receipt, claim.request_id)
             except RpcFailure:
                 raise ValueError("Invalid delivery receipt.") from None
             if receipt["status"] not in {"processed", "already_processed"}:
@@ -114,29 +115,37 @@ class DeliveryOutbox:
             return connection.execute(
                 "UPDATE delivery_events SET status=?, next_attempt_at=?, failure_code=?, receipt=?, "
                 "lease_token=NULL, lease_until=NULL, updated_at=? "
-                "WHERE id=? AND target='odoo' AND status='leased' AND lease_token=? AND lease_until>?",
+                "WHERE id=? AND target=? AND status='leased' AND lease_token=? AND lease_until>?",
                 (status, now + delay, code, json.dumps(receipt, sort_keys=True) if receipt else None,
-                 now, claim.event_id, claim.token, now),
+                 now, claim.event_id, self.target, claim.token, now),
             ).rowcount == 1
+
+    def _validate_receipt(self, receipt, reference):
+        return checked_response(receipt, reference, lookup=False)
 
     def status(self, now):
         with self.store.connect() as connection:
-            counts = dict(connection.execute(
-                "SELECT status,COUNT(*) FROM delivery_events WHERE target='odoo' GROUP BY status",
-            ))
-            due, expired = connection.execute(
-                "SELECT COUNT(CASE WHEN status='retry' AND next_attempt_at<=? THEN 1 END),"
-                "COUNT(CASE WHEN status='leased' AND lease_until<=? THEN 1 END) "
-                "FROM delivery_events WHERE target='odoo'", (now, now),
-            ).fetchone()
-        return {**{status: counts.get(status, 0) for status in STATUSES},
-                "retry_due": due, "expired_leases": expired, "pending": sum(counts.get(s, 0) for s in PENDING)}
+            rows = connection.execute(
+                "SELECT status,COUNT(*),COUNT(CASE WHEN status='retry' AND next_attempt_at<=? THEN 1 END),"
+                "COUNT(CASE WHEN status='leased' AND lease_until<=? THEN 1 END),"
+                "COUNT(CASE WHEN status='awaiting_integration' AND prepared_payload IS NULL THEN 1 END) "
+                "FROM delivery_events WHERE target=? GROUP BY status", (now, now, self.target),
+            ).fetchall()
+        counts = {row[0]: row[1] for row in rows}
+        outcome = {**{status: counts.get(status, 0) for status in STATUSES},
+                   "retry_due": sum(row[2] for row in rows), "expired_leases": sum(row[3] for row in rows),
+                   "pending": sum(counts.get(status, 0) for status in PENDING)}
+        if self.target != "odoo":
+            outcome["held"] = sum(row[4] for row in rows)
+            outcome["pending"] -= outcome["held"]
+            outcome["suppressed"] = counts.get("suppressed", 0)
+        return outcome
 
     def review(self):
         with self.store.connect() as connection:
             rows = connection.execute(
                 "SELECT id,status,attempts,failure_code FROM delivery_events "
-                "WHERE target='odoo' AND status IN ('manual_review','permanent_failure') ORDER BY updated_at,id LIMIT 50",
+                "WHERE target=? AND status IN ('manual_review','permanent_failure') ORDER BY updated_at,id LIMIT 50", (self.target,),
             ).fetchall()
         return [
             {"event_id": event_id if REFERENCE.fullmatch(event_id) else None,
@@ -150,9 +159,9 @@ class DeliveryOutbox:
         with self._write() as connection:
             return connection.execute(
                 "UPDATE delivery_events SET status='retry', retry_start_attempt=attempts, "
-                "next_attempt_at=?, failure_code=NULL, updated_at=? WHERE id=? AND target='odoo' "
+                "next_attempt_at=?, failure_code=NULL, updated_at=? WHERE id=? AND target=? "
                 "AND status IN ('manual_review','permanent_failure') AND prepared_payload IS NOT NULL AND destination=?",
-                (now, now, event_id, self.destination.fingerprint),
+                (now, now, event_id, self.target, self.destination.fingerprint),
             ).rowcount == 1
 
 

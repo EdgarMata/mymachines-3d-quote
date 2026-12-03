@@ -1,5 +1,22 @@
 # Project status — 2026-12-03
 
+## MM-010D — transactional email implementation
+
+- Added three English transactional templates and an optional Odoo native
+  mail queue integration. The existing worker uses independent customer
+  and internal leases and destination receipts. Queue acceptance and SMTP
+  submission remain distinct.
+- Email is disabled by default. Private admission requires a reviewed
+  request and a pinned administrator mail profile with approved recipients.
+  Existing held events are ineligible for automatic delivery. Unresolved
+  admitted messages hold their source evidence.
+- The isolated Odoo suite passed 13 tests and the focused Docker worker
+  suite passed 21. Authenticated RPC accepted all three messages into the
+  native queue, and the controlled mail sink verified HTML and plain-text MIME.
+- Production email settings, forms and historical events were not changed.
+  Private activation requires a scoped sender/relay review and controlled
+  sink validation. See [Transactional email](TRANSACTIONAL_EMAIL.md).
+
 ## MM-010C — private Odoo integration accepted
 
 - Upgraded the production addon to `18.0.1.0.1` from the approved correction

@@ -10,7 +10,7 @@ COPY backend/app/__init__.py backend/app/api_config.py backend/app/commercial_wo
 COPY backend/app/services/__init__.py backend/app/services/commercial_features.py \
      backend/app/services/commercial_schema.py backend/app/services/estimate_store.py \
      backend/app/services/estimate_inputs.py backend/app/services/printing_config.py \
-     backend/app/services/delivery_outbox.py backend/app/services/odoo_delivery.py /app/app/services/
+     backend/app/services/delivery_outbox.py backend/app/services/email_delivery.py backend/app/services/odoo_delivery.py /app/app/services/
 COPY LICENSE THIRD_PARTY_NOTICES.md /project/
 
 USER 10001:10001

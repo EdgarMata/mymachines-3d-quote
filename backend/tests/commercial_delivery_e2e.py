@@ -15,6 +15,7 @@ from app.commercial_worker import DeliveryWorker, WorkerLimits
 from app.services.commercial_features import CommercialFeatures
 from app.services.delivery_outbox import DeliveryOutbox
 from app.services.estimate_store import EstimateStore
+from app.services.email_delivery import EmailDestination, EmailOutbox, EmailRPC
 from app.services.odoo_delivery import OdooRPC, read_destination
 from delivery_fixtures import add_request
 
@@ -110,6 +111,37 @@ def run():
                                                  (email_event,)).fetchone()[0])
             assert connection.execute("SELECT attempts FROM delivery_events WHERE id=?", (another_mail,)).fetchone() == (0,)
         assert late["crm_id"] == original["crm_id"] and late["crm_type"] == "opportunity"
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        secret = root / "odoo.json"
+        secret.touch(mode=0o600)
+        secret.write_text(json.dumps({
+            "url": "http://odoo:8069", "database": "quote_test", "login": config["login"],
+            "api_key": config["key"], "installation_reference": config["installation"],
+        }))
+        email_destination = EmailDestination(read_destination(secret, "development"), config["email_policy"])
+        store = EstimateStore(CommercialFeatures(storage_dir=root / "storage"))
+        now = 200
+        customer = EmailOutbox(store, email_destination)
+        internal = EmailOutbox(store, email_destination, "email_internal")
+        for kind in ("email_estimate", "manufacturing_quote"):
+            with store.connect() as connection:
+                reference, crm_event, mail_event = add_request(connection, kind)
+            if kind == "email_estimate":
+                assert not customer.claim(now, 60, 2)
+            assert customer.admit(mail_event, now)
+            targets = ((customer, "email"), (internal, "email_internal")) if kind == "manufacturing_quote" else (
+                (customer, "email"),)
+            for outbox, target in targets:
+                rpc = EmailRPC(email_destination, target, 8, stop)
+                assert DeliveryWorker(outbox, rpc, limits, lambda: now).step()
+                assert rpc.lookup(reference) == {
+                    "status": "already_processed", "request_reference": reference, "mail_state": "outgoing",
+                }
+            with store.connect() as connection:
+                assert connection.execute("SELECT status,attempts FROM delivery_events WHERE id=?",
+                                          (crm_event,)).fetchone() == ("awaiting_integration", 0)
+    print("Independent email worker RPC accepted all three messages into the Odoo queue.")
     print("Odoo worker E2E passed: authoritative delivery, timeout after commit, restart reconciliation and late email intent.")
 
 

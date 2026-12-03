@@ -206,15 +206,22 @@ def _exchange(pipe, destination, uid, operation, argument, reference, deadline):
                 raise RpcFailure("authorization")
             if type(uid) is not int or not 1 <= uid <= 2**31 - 1:
                 raise RpcFailure("invalid_response")
-        lookup = operation == "get_request_status"
-        args = [destination.installation, argument] if lookup else [argument]
+        email = operation in {"queue_quote_email", "get_quote_email_status"}
+        lookup = operation in {"get_request_status", "get_quote_email_status"}
+        if operation == "get_quote_email_status":
+            args = [destination.installation, *argument]
+        elif email:
+            args = argument
+        else:
+            args = [destination.installation, argument] if lookup else [argument]
         result = _request(destination, "object", "execute_kw",
                           (destination.database, uid, destination.api_key, MODEL, operation, args), deadline)
-        outcome = (uid, checked_response(result, reference, lookup=lookup), None)
+        validator = checked_email_response if email else checked_response
+        outcome = (uid, validator(result, reference, lookup=lookup), None)
     except xmlrpc.client.Fault as error:
         code = ({2: "validation", 3: "authorization", 4: "authorization"}.get(error.faultCode, "rpc_unavailable")
                 if type(error.faultCode) is int else "invalid_response")
-        if operation == "get_request_status" and code == "validation":
+        if operation in {"get_request_status", "get_quote_email_status"} and code == "validation":
             code = "invalid_response"
         outcome = (None, None, code)
     except RpcFailure as error:
@@ -300,4 +307,21 @@ def checked_response(result, reference, *, lookup):
     if (not lookup and status == "conflict" and set(result) == {"status", "code"}
             and type(result["code"]) is str and result["code"] in CONFLICT_CODES):
         return result
+    raise RpcFailure("invalid_response")
+
+
+def checked_email_response(result, reference, *, lookup):
+    if type(result) is dict:
+        status = result.get("status")
+        if (status == "already_processed" or status == "processed" and not lookup):
+            if (set(result) == {"status", "request_reference", "mail_state"}
+                    and result["request_reference"] == reference
+                    and result["mail_state"] in ("outgoing", "sent", "exception", "cancel", "received", "unknown")):
+                return result
+        if result == {"status": "rate_limited"}:
+            raise RpcFailure("rpc_unavailable")
+        if lookup and result == {"status": "not_found"}:
+            return result
+        if not lookup and result == {"status": "conflict", "code": "request_payload_changed"}:
+            return result
     raise RpcFailure("invalid_response")

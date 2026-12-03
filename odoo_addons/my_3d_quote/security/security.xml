@@ -20,6 +20,12 @@
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
 
+    <record id="email_receipt_company_rule" model="ir.rule">
+        <field name="name">3D Quote email receipts in allowed companies</field>
+        <field name="model_id" ref="model_my_3d_quote_email_receipt"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
     <!-- Global intersection prevents broader partner/CRM rules from widening this role. -->
     <record id="integration_partner_rule" model="ir.rule">
         <field name="name">3D Quote integration accounts see only their own contact</field>

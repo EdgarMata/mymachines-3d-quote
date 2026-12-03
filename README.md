@@ -87,7 +87,8 @@ original STL privately. Production actions remain hard-disabled pending private
 qualification and approved activation. The [Odoo 18 Community addon](docs/ODOO_INTEGRATION.md)
 provides the authenticated CRM destination. The separate
 [private delivery worker](docs/COMMERCIAL_DELIVERY.md) is available for controlled
-validation. Email delivery and analytics remain pending. See
+validation. [Transactional email](docs/TRANSACTIONAL_EMAIL.md) uses the private
+Odoo mail queue and defaults to disabled. Analytics remains pending. See
 [Commercial requests](docs/COMMERCIAL_REQUESTS.md) and
 [Commercial foundation](docs/COMMERCIAL_FOUNDATION.md) for private storage,
 configuration, limits and failure behavior. Estimates remain free of mandatory

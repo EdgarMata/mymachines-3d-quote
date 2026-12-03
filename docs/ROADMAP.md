@@ -1,6 +1,6 @@
 # Roadmap — MVP release gates
 
-## MM-010C.2 and next commercial gate
+## MM-010D and next commercial gate
 
 Local-only lead capture now includes both voluntary actions, bounded private STL
 retention for manufacturing, schema migration, idempotency, privacy evidence and
@@ -12,7 +12,9 @@ MM-010C.1 adds the [Odoo 18 Community CRM addon](ODOO_INTEGRATION.md) with
 destination idempotency, receipt lookup and a company/team mapping per
 installation. MM-010C.2 implements the [private delivery worker](COMMERCIAL_DELIVERY.md)
 with bounded retries, reconciliation and recovery. MM-010C.3 covers private
-deployment qualification and activation. Transactional email and production
+deployment qualification and activation. MM-010D adds a separately gated
+[transactional email queue](TRANSACTIONAL_EMAIL.md) using the existing Odoo
+mail infrastructure. Private email activation and production
 privacy/ownership/abuse controls remain pending. Review the production capability
 gate only after delivery exists and is validated. MM-011 remains mandatory before
 public launch, and the remaining MM-008B tests are pending.
