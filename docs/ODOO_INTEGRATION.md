@@ -1,7 +1,7 @@
 # Odoo 18 Community CRM integration — MM-010C.1
 
 `odoo_addons/my_3d_quote` is the AGPL-3 Odoo 18 Community addon **My-Instant
-3D Quote**, version `18.0.2.0.1`. It depends on `crm`, `mail` and `utm`.
+3D Quote**, version `18.0.2.0.2`. It depends on `crm`, `mail` and `utm`.
 It receives authenticated CRM deliveries through the standard object RPC. The
 quote application still holds its events in SQLite. Enabling or installing the
 addon alone does not dispatch these events or open the production request forms.

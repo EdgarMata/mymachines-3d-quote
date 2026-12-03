@@ -12,15 +12,36 @@ production delivery service.
 
 | Intent and role | Subject and content |
 | --- | --- |
-| Estimate customer | **Your 3D Printing Estimate**. Estimate reference, optional name, material, quality, quantity, dimensions, time, price and currency, a non-binding estimate notice and the MyMachines reply address. |
-| Manufacturing customer | **Manufacturing Quote Request Received**. Request reference and estimated technical/commercial summary, with an explicit review step and no production approval or scheduling. |
-| Manufacturing internal | **New Manufacturing Quote Request**. Request reference, contact, technical summary, review notes and an optional matching CRM record ID, visible to authorized staff through their usual CRM access. |
+| Estimate customer | **Your 3D Printing Estimate**. Prominent estimated price in the stored currency, quantity, specifications, optional customer name, estimate reference and non-binding estimate notice. Printing time is labelled as machine time. |
+| Manufacturing customer | **Manufacturing Quote Request Received**. Prominent receipt confirmation, indicative price, specifications, both references, optional customer name and the next step for technical review. |
+| Manufacturing internal | **New Manufacturing Quote Request**. Review priority, customer details, specifications, indicative price, requester notes, both references and an optional matching CRM record ID. Staff can look up the record through their usual CRM access. |
 
-The template uses inline styles and a single responsive column. English copy,
-formatting and the HTML shell are separate from transport. Odoo generates the
-plain-text MIME alternative from the escaped HTML. The renderer uses the
-allowlisted authoritative request snapshot. It includes no file, download link,
-internal costs, tracking pixel, authorization token or marketing subscription.
+The shared MyMachines wordmark uses text and colours from the quote frontend.
+The header includes “Simply works.” and the footer links to the brand website
+and contact mailbox. The template uses inline styles and presentation tables,
+with specification pairs on wider clients and stacked fields on narrow ones.
+Odoo generates the plain-text MIME alternative from the escaped HTML. The
+renderer uses the allowlisted authoritative request snapshot. It includes no
+external images, file, download link, internal costs, tracking pixel,
+authorization token or marketing subscription. The internal message uses the
+CRM record number because the addon has no trusted company-specific CRM URL.
+
+The maintainer confirmed receipt of the three pre-redesign production messages.
+Production email is disabled. Relay log privacy, the effective relay envelope
+and a controlled synchronous SMTP rejection still require verification.
+
+## Template policy version
+
+Addon `18.0.2.0.2` uses template version 2. The template version contributes to
+the Odoo mail policy fingerprint. Before an approved reactivation, reconcile
+previously admitted events using their original identities and policies, then
+read the refreshed fingerprint from the Odoo installation and pin it in the
+private worker for new admissions. A replay with the original policy can
+return an existing receipt. Submitting that same request under a different
+policy produces a conflict. An older admission without an Odoo receipt
+requires review because its old policy cannot authorize a new enqueue.
+The upgrade reuses existing receipt and message identities and leaves
+stored message bodies and admitted event bindings intact.
 
 ## States and recovery
 
@@ -98,9 +119,10 @@ official image digest to check a specific Odoo build.
 
 1. Upgrade both the SQLite-reading application and delivery worker so all
    processes honor admitted email retention. Upgrade the Odoo addon to
-   `18.0.2.0.1` in a separately approved installation window. If both SQLite
-   readers already run MM-010D, this privacy update only requires upgrading
-   the Odoo addon and checking the disabled mail profile and CRM receipts.
+   `18.0.2.0.2` in a separately approved installation window. If both SQLite
+   readers already run MM-010D, this template update only requires upgrading
+   the Odoo addon, checking the disabled mail profile and CRM receipts, and
+   reviewing the policy version before a later activation.
 2. In the administrator-only installation form, configure a sender and
    reply-to mailbox, one internal recipient, the exact approved customer
    mailboxes, an explicit outgoing server with a matching non-empty From

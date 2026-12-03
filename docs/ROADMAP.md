@@ -14,9 +14,9 @@ installation. MM-010C.2 implements the [private delivery worker](COMMERCIAL_DELI
 with bounded retries, reconciliation and recovery. MM-010C.3 covers private
 deployment qualification and activation. MM-010D adds a separately gated
 [transactional email queue](TRANSACTIONAL_EMAIL.md) using the existing Odoo
-mail infrastructure. Private email activation and production
-privacy/ownership/abuse controls remain pending. Review the production capability
-gate only after delivery exists and is validated. MM-011 remains mandatory before
+mail infrastructure. Private email activation and the public email capability
+gate remain pending. Review the production capability gate only after delivery
+exists and is validated. MM-011 remains mandatory before
 public launch, and the remaining MM-008B tests are pending.
 
 ## Current baseline and approved commercial milestones
@@ -56,6 +56,23 @@ estimates alongside MyMachines lead generation.
 
 The settings milestone does not waive pending security, licensing, price/profile
 qualification or private VPS resilience gates.
+
+### MM-012 and MM-013 before public launch
+
+MM-012 owns final VAT policy and commercial conditions.
+
+MM-013 includes a future transactional email design refinement:
+
+- Integrate the official MyMachines logo.
+- Refine typography, spacing and visual hierarchy.
+- Present technical information more compactly.
+- Verify rendering in Gmail, Outlook, mobile clients and dark mode.
+- Introduce human-readable commercial references.
+- Add safe links to internal CRM records if technically feasible.
+
+Production relay log privacy and controlled SMTP rejection remain required
+for email activation. Public launch also requires email ownership verification,
+abuse controls and automated admission of legitimate public requests.
 
 ## Now: secure the private MVP
 Work locally, use small tested changes, then request approval for commit/push and private deployment updates.

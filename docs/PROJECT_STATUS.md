@@ -1,5 +1,22 @@
 # Project status — 2026-12-03
 
+## MM-010D.4 — transactional email branding validated locally
+
+- Addon `18.0.2.0.2` and template policy version 2 share a MyMachines
+  wordmark, frontend colours, tagline and contact footer. The estimate
+  highlights price, the manufacturing confirmation highlights receipt,
+  and the internal notification organizes the request for review.
+- Six focused addon tests passed, including both MIME alternatives,
+  escaping, optional fields, numeric formatting and reconciliation of
+  receipts from the previous policy. Synthetic previews passed desktop
+  and narrow Chrome layout checks. Gmail and Outlook rendering of the
+  redesigned templates still requires client verification.
+- Production remains on the previous addon, and the maintainer confirmed
+  receipt of all three pre-redesign emails. Production relay privacy and
+  controlled SMTP rejection, final VAT and commercial pricing policy,
+  public email ownership verification and abuse controls, and automated
+  admission of legitimate public requests remain open.
+
 ## MM-010D.3C — three controlled SMTP submissions completed
 
 - Verified the saved production mail profile and pinned its policy in a
