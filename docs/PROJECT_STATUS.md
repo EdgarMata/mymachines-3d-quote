@@ -1,4 +1,17 @@
-# Project status — 2026-12-02
+# Project status — 2026-12-03
+
+## MM-010C — private Odoo integration accepted
+
+- Upgraded the production addon to `18.0.1.0.1` from the approved correction
+  after verifying a fresh database and filestore recovery point.
+- Reconciled and replayed the original synthetic manufacturing event. The
+  same lead became an opportunity with its CRM stage, notes and contact
+  association preserved. Both Odoo receipts matched their source events and
+  both email events remained held with zero attempts.
+- Verified the private worker, the existing quote deployment and both Odoo
+  portals. The recovery produced no email or external webhook action.
+  Public commercial forms, email delivery, analytics and marketing remain
+  disabled. Key rotation and queue monitoring remain operational tasks.
 
 ## MM-010C.3C.4-FIX — CRM promotion with active automation
 
