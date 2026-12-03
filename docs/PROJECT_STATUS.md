@@ -1,5 +1,27 @@
 # Project status — 2026-12-03
 
+## MM-010D.3B — production addon upgraded with email disabled
+
+- Upgraded only the Odoo addon to `18.0.2.0.1` from the approved commit.
+  Verified the matching PostgreSQL and filestore archives and all 1,402
+  referenced files. Preserved the previous addon with the recovery point.
+  Both Odoo portals passed HTTPS checks within 27 seconds of the Odoo stop.
+- The quotation application and CRM worker passed their health checks and
+  the private authenticated RPC lookup passed. The original CRM opportunity
+  and both receipts matched their baseline. The two historical email events
+  remained held with zero attempts. The email profile and worker delivery
+  remained disabled, with no quote email receipts or messages in Odoo.
+- Verified the privacy hook with the production registry and confirmed the
+  restarted service loaded its registry. The installed custom mail addon
+  rewrites Return-Path for the proposed sender domain. Its reviewed mail
+  overrides contain no logging calls. Native failure records and relay logs
+  still require access and retention review before a controlled send.
+- Controlled activation still requires an approved profile and test inbox,
+  relay operator access and an approved rejection mechanism. Plan three
+  accepted messages in the first window and the rejection in a separate
+  rolling-hour window. Production SMTP behaviour and relay log privacy
+  remain unverified. See [Transactional email](TRANSACTIONAL_EMAIL.md).
+
 ## MM-010D.3A — scoped SMTP log privacy verified locally
 
 - Addon version `18.0.2.0.1` uses the existing email receipt to identify
