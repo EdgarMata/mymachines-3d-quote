@@ -1,5 +1,35 @@
 # Project status — 2026-12-03
 
+## MM-010D.5 — private template deployment complete
+
+- Deployed addon `18.0.2.0.2` and approved template version 2 from the
+  approved commit after all three CI jobs passed. The PostgreSQL and
+  filestore archives passed verification, including all 1,402 referenced
+  files. The recovery point retains the previous addon. Both Odoo portals
+  passed HTTPS checks within 26 seconds of the Odoo stop.
+- The quotation application, CRM worker and authenticated private RPC
+  passed their checks. The original CRM opportunity and both CRM receipts
+  matched their baseline. The three delivered email receipts, Message-IDs
+  and stored bodies matched their pre-upgrade records. The two historical
+  email events remained held with zero attempts. There were no unresolved
+  admitted email events and no new quote email submissions.
+- The production registry loaded the scoped SMTP privacy hook. The
+  preserved email profile computed the expected version 2 policy
+  fingerprint. Pin that fingerprint in the private worker before any
+  approved future email admission. Email delivery and commercial forms
+  remain disabled.
+- Functional development of MM-010D is complete. It delivered independent
+  customer and internal notifications, durable queue acceptance and
+  reconciliation, scoped SMTP logging privacy, and private deployment of
+  the approved redesign. The maintainer confirmed receipt of the three
+  original transactional messages.
+- Production relay privacy and access, controlled synchronous SMTP
+  rejection, Gmail and Outlook rendering of version 2, mailbox ownership
+  verification, public email abuse controls, automated admission, final
+  VAT and commercial pricing approval, and the MM-013 design refinement
+  remain required before the relevant public features are activated.
+  MM-010E and MM-011 development may proceed independently.
+
 ## MM-010D.4 — transactional email branding validated locally
 
 - Addon `18.0.2.0.2` and template policy version 2 share a MyMachines
@@ -11,8 +41,8 @@
   receipts from the previous policy. Synthetic previews passed desktop
   and narrow Chrome layout checks. Gmail and Outlook rendering of the
   redesigned templates still requires client verification.
-- Production remains on the previous addon, and the maintainer confirmed
-  receipt of all three pre-redesign emails. Production relay privacy and
+- At the time of this review, production used the previous addon. The
+  maintainer confirmed receipt of all three pre-redesign emails. Production relay privacy and
   controlled SMTP rejection, final VAT and commercial pricing policy,
   public email ownership verification and abuse controls, and automated
   admission of legitimate public requests remain open.

@@ -27,14 +27,17 @@ authorization token or marketing subscription. The internal message uses the
 CRM record number because the addon has no trusted company-specific CRM URL.
 
 The maintainer confirmed receipt of the three pre-redesign production messages.
-Production email is disabled. Relay log privacy, the effective relay envelope
-and a controlled synchronous SMTP rejection still require verification.
+The approved redesign is deployed privately in addon `18.0.2.0.2`. Production
+email is disabled. Relay log privacy and access, the effective relay envelope,
+a controlled synchronous SMTP rejection, and Gmail and Outlook rendering of
+version 2 still require verification.
 
 ## Template policy version
 
 Addon `18.0.2.0.2` uses template version 2. The template version contributes to
-the Odoo mail policy fingerprint. Before an approved reactivation, reconcile
-previously admitted events using their original identities and policies, then
+the Odoo mail policy fingerprint. The private deployment verified the new
+computed fingerprint with the existing profile disabled. Before an approved
+reactivation, reconcile previously admitted events using their original identities and policies, then
 read the refreshed fingerprint from the Odoo installation and pin it in the
 private worker for new admissions. A replay with the original policy can
 return an existing receipt. Submitting that same request under a different
@@ -42,6 +45,15 @@ policy produces a conflict. An older admission without an Odoo receipt
 requires review because its old policy cannot authorize a new enqueue.
 The upgrade reuses existing receipt and message identities and leaves
 stored message bodies and admitted event bindings intact.
+
+## Public release gates
+
+Functional development of MM-010D is complete. Public email activation
+requires the open relay and client checks, mailbox ownership verification,
+email abuse controls and automated admission of legitimate requests.
+Complete the MM-012 VAT and commercial pricing approval and the MM-013
+email design refinement before the relevant public features are activated.
+MM-010E and MM-011 development may proceed independently.
 
 ## States and recovery
 
