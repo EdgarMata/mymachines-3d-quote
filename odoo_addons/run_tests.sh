@@ -3,10 +3,16 @@
 set -euo pipefail
 
 worker_image=""
+odoo_image="${ODOO_TEST_IMAGE:-odoo:18.0}"
+addon_tests=(--test-enable --test-tags /my_3d_quote)
+privacy_only=false
 if [[ $# -eq 2 && $1 == --worker-image ]]; then
     worker_image=$2
+elif [[ $# -eq 1 && $1 == --mail-privacy-only ]]; then
+    addon_tests=()
+    privacy_only=true
 elif [[ $# -ne 0 ]]; then
-    echo "Usage: $0 [--worker-image LOCAL_IMAGE]" >&2
+    echo "Usage: $0 [--worker-image LOCAL_IMAGE | --mail-privacy-only]" >&2
     exit 2
 fi
 
@@ -20,7 +26,7 @@ init="$prefix-init"
 password=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
 
 # The caller pulls/approves these images before running this harness.
-docker image inspect odoo:18.0 postgres:16 >/dev/null
+docker image inspect "$odoo_image" postgres:16 >/dev/null
 http_interface=127.0.0.1
 if [[ -n $worker_image ]]; then
     docker image inspect "$worker_image" >/dev/null
@@ -41,9 +47,9 @@ docker run --detach --rm --pull=never --name "$postgres" --network "$network" \
 
 odoo_args=(--rm --pull=never --network "$network" --cpus 2 --memory 2g --pids-limit 128 -e HOST=db -e USER=odoo -e "PASSWORD=$password"
     --mount "type=bind,source=$addons,target=/mnt/extra-addons,readonly")
-docker run --name "$init" "${odoo_args[@]}" odoo:18.0 odoo -d quote_test -i my_3d_quote,base_automation --without-demo=all \
-    --test-enable --test-tags /my_3d_quote --stop-after-init --http-interface=127.0.0.1 --max-cron-threads=0
-docker run --detach --name "$odoo" --network-alias odoo "${odoo_args[@]}" odoo:18.0 odoo -d quote_test \
+docker run --name "$init" "${odoo_args[@]}" "$odoo_image" odoo -d quote_test -i my_3d_quote,base_automation --without-demo=all \
+    "${addon_tests[@]}" --stop-after-init --http-interface=127.0.0.1 --max-cron-threads=0
+docker run --detach --name "$odoo" --network-alias odoo "${odoo_args[@]}" "$odoo_image" odoo -d quote_test \
     --http-interface="$http_interface" --max-cron-threads=0 >/dev/null
 
 # The HTTP round trip stays inside the Odoo container.
@@ -63,6 +69,12 @@ with xmlrpc.client.ServerProxy("http://127.0.0.1:8069/xmlrpc/2/common") as proxy
 '
 # The entrypoint resolves database settings for the server; shell uses explicit
 # flags through the local container environment.
+docker exec -i "$odoo" sh -c 'odoo shell --no-http --max-cron-threads=0 -d quote_test --db_host="$HOST" --db_user="$USER" --db_password="$PASSWORD"' \
+    < "$addons/my_3d_quote/tests/mail_privacy_scenario.py"
+if "$privacy_only"; then
+    exit 0
+fi
+
 docker exec -i "$odoo" sh -c 'odoo shell --no-http -d quote_test --db_host="$HOST" --db_user="$USER" --db_password="$PASSWORD"' \
     < "$addons/my_3d_quote/tests/seed_rpc.py"
 docker exec "$odoo" python3 /mnt/extra-addons/my_3d_quote/tests/rpc_scenario.py

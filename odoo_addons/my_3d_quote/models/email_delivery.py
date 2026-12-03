@@ -151,7 +151,7 @@ class QuoteEmailReceipt(models.Model):
     request_reference = fields.Char(required=True)
     fingerprint = fields.Char(required=True)
     contact_identity = fields.Char(required=True)
-    mail_id = fields.Many2one("mail.mail", ondelete="set null")
+    mail_id = fields.Many2one("mail.mail", index=True, ondelete="set null")
 
     _sql_constraints = [
         ("email_request_role_unique", "unique(installation_id, request_reference, role)",

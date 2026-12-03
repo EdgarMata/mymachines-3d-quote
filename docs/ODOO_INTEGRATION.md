@@ -1,7 +1,7 @@
 # Odoo 18 Community CRM integration — MM-010C.1
 
 `odoo_addons/my_3d_quote` is the AGPL-3 Odoo 18 Community addon **My-Instant
-3D Quote**, version `18.0.2.0.0`. It depends on `crm`, `mail` and `utm`.
+3D Quote**, version `18.0.2.0.1`. It depends on `crm`, `mail` and `utm`.
 It receives authenticated CRM deliveries through the standard object RPC. The
 quote application still holds its events in SQLite. Enabling or installing the
 addon alone does not dispatch these events or open the production request forms.
@@ -189,7 +189,9 @@ controls belong to the activation procedure.
 MM-010D adds an independent [transactional email queue](TRANSACTIONAL_EMAIL.md)
 with a separate receipt per request and notification role. The shared Portal
 account has no direct mail permissions. The installation email profile is off
-by default.
+by default. The addon scopes SMTP error log protection to native queue
+messages associated with a quote email receipt. Production relay logs
+require separate validation before enabling the profile.
 
 ## Validation and limitations
 

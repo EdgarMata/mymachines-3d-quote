@@ -1,5 +1,29 @@
 # Project status — 2026-12-03
 
+## MM-010D.3A — scoped SMTP log privacy verified locally
+
+- Addon version `18.0.2.0.1` uses the existing email receipt to identify
+  quote mail in Odoo's native sender. Protected logs retain the queue ID,
+  outcome, fixed failure category and validated SMTP status when available.
+  Native queue failure fields remain available to authorized operators.
+- On the isolated Odoo `18.0-20261124` and PostgreSQL 16 containers, all 13
+  addon tests and the authenticated CRM XML-RPC scenario passed, including
+  five concurrent replay cases. A loopback SMTP sink verified multipart
+  delivery, safe diagnostics for a 550 recipient rejection and a 421
+  connection rejection, and no retry after a disconnect during submission.
+  The mixed and concurrent queue tests verified that ordinary mail kept
+  its diagnostics and a caller-supplied context flag could not enable the
+  filter. Replaying a failed quote email returned the same queue record.
+- A disposable upgrade from `18.0.2.0.0` preserved the disabled profile,
+  CRM and email receipts, and the IDs, Message-IDs, failure reasons and
+  states of four historical mails. Five focused worker tests also passed,
+  including preservation of held SQLite events during migration.
+- Production email remains disabled. Before activation, approve the sender
+  profile and a controlled inbox, and verify one acceptance and one forced
+  rejection against the effective Odoo and relay logs, including forwarded
+  copies. Confirm envelope routing, bounce handling, access and retention.
+  See [Transactional email](TRANSACTIONAL_EMAIL.md#relay-verification-before-activation).
+
 ## MM-010D.2 — private deployment complete with email disabled
 
 - Deployed the approved ARM64 application and worker and upgraded the Odoo

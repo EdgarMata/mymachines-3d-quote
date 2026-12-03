@@ -59,11 +59,48 @@ legacy events retain the original local expiry policy. After queue acceptance,
 the Odoo mail queue and ledger own remaining SMTP and retention obligations.
 Coordinate destination cleanup, receipts and privacy retention before activation.
 
+## Scoped Odoo SMTP diagnostics
+
+The native Odoo 18 SMTP sender formats the raw SMTP exception into an
+`ir.mail_server` log record. The `mail.mail` sender logs the same failure
+with its exception chain, then writes the native queue failure state.
+The queue wrapper can also log an exception that escapes sending.
+
+Addon version `18.0.2.0.1` identifies quote mail from the durable email
+receipt's `mail_id` association. The native `mail.mail.send()` extension
+scopes the logger filter to each associated message, including the
+asynchronous queue and connection setup. The scope is local to the current
+execution context and derives ownership from the receipt, independent of
+Odoo request context flags. A process-level filter passes through ordinary
+records and filters native mail, SMTP and SQL records during a protected
+send. Each quote message gets its own SMTP session, so a mixed batch may
+use additional connections.
+
+The addon logs the local queue ID, a send outcome, a fixed failure category
+and a validated numeric SMTP status when available from a typed exception.
+An `interrupted` outcome means an exception escaped native sending. Read
+the native queue state before deciding how to handle the message. SMTP
+exception chains, recipient addresses and raw relay replies are excluded
+from the affected Odoo log paths. Native queue failure fields and receipt
+lookup continue to work. A stored failure reason can contain relay details
+and requires restricted access and retention controls. Custom mail
+overrides, tracing and logs outside the scoped native sender require
+separate review.
+
+The privacy scenario exercises mixed and concurrent queues through Odoo's
+native sender and a loopback SMTP receiver. The standard addon CI harness
+includes it.
+For focused local execution, run `odoo_addons/run_tests.sh --mail-privacy-only`
+against a disposable Odoo image. Set `ODOO_TEST_IMAGE` to an already available
+official image digest to check a specific Odoo build.
+
 ## Private configuration and admission
 
 1. Upgrade both the SQLite-reading application and delivery worker so all
    processes honor admitted email retention. Upgrade the Odoo addon to
-   `18.0.2.0.0` in a separately approved installation window.
+   `18.0.2.0.1` in a separately approved installation window. If both SQLite
+   readers already run MM-010D, this privacy update only requires upgrading
+   the Odoo addon and checking the disabled mail profile and CRM receipts.
 2. In the administrator-only installation form, configure a sender and
    reply-to mailbox, one internal recipient, the exact approved customer
    mailboxes, an explicit outgoing server with a matching non-empty From
@@ -71,11 +108,8 @@ Coordinate destination cleanup, receipts and privacy retention before activation
    and relay policies, mail overrides, automated actions, logging and
    bounce behaviour in an isolated copy using a controlled sink before
    approving the profile. A server selected on a profile must be assigned
-   to that company for this purpose. Mail server debug and RPC payload
-   tracing must be off. Native Odoo mail failures can log recipient text or
-   raw SMTP responses. The private deployment must verify effective Odoo
-   and relay log redaction or suppression for those paths, including a
-   forced failure, before admitting any real recipient.
+   to that company for this purpose. Keep SMTP debug, RPC payload tracing
+   and SQL payload tracing off.
 3. Enable the installation's mail profile and set the private worker
    `COMMERCIAL_EMAIL_POLICY_REFERENCE` to its displayed policy fingerprint.
    Use the existing worker-only Odoo secret and dedicated verified HTTPS
@@ -118,3 +152,16 @@ verifies the mailbox owner nor authorizes marketing. Before any public intake,
 approve privacy notices, consent, mailbox verification, rate controls and
 abuse response separately. Forms, analytics, marketing and email delivery
 remain disabled in the default production deployment.
+
+### Relay verification before activation
+
+The addon filters Odoo logs. The relay, its queue and its monitoring or log
+forwarders have their own rules. Obtain approval for a controlled inbox,
+sender profile and relay test. Examine the effective relay logs for one
+accepted message and one deliberately rejected synthetic message, including
+forwarded copies. Check for sender or recipient addresses, customer or body
+markers, authentication values and raw provider replies. Verify redaction
+or restricted handling under the agreed privacy policy, access controls and
+retention. Separately verify envelope routing and bounce handling. Keep
+activation paused until those checks pass. Use the existing receipt and queue
+record before considering any retry after an ambiguous SMTP outcome.
