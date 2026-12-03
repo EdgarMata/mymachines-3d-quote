@@ -1,5 +1,24 @@
 # Project status — 2026-12-03
 
+## MM-010D.3C — three controlled SMTP submissions completed
+
+- Verified the saved production mail profile and pinned its policy in a
+  one-off run of the existing worker image. Two new synthetic requests used
+  a separate private SQLite queue, with CRM delivery disabled in that run.
+  Exactly three email receipts were accepted by Odoo, one per expected role.
+- A verification error held the three native queue records before the mail
+  cron attempted them. After confirming that no submission had occurred,
+  submitted the same records once. All three reached native `sent` and
+  reconciled over authenticated RPC with distinct Message-IDs. The maintainer
+  confirmed receipt of all three emails. The standard
+  CRM worker, original CRM receipts and two historical held events were
+  preserved. The mail profile and worker email delivery are disabled again.
+- The log scan found no test recipient or body markers or SMTP traces. The
+  one-off Odoo send did not retain SMTP INFO diagnostics. Odoo's calculated
+  envelope matched the expected routing. The effective relay envelope and
+  relay log privacy await operator verification. A separate
+  authorized synchronous rejection test on the relay is still required.
+
 ## MM-010D.3B — production addon upgraded with email disabled
 
 - Upgraded only the Odoo addon to `18.0.2.0.1` from the approved commit.
