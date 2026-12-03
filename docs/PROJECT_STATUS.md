@@ -1,5 +1,19 @@
 # Project status — 2026-12-03
 
+## MM-010D.2 — private deployment complete with email disabled
+
+- Deployed the approved ARM64 application and worker and upgraded the Odoo
+  addon to `18.0.2.0.0` after verifying matching database and filestore
+  archives and a consistent SQLite v3 recovery point.
+- Preserved the existing CRM opportunity, both receipts and both held email
+  events. The worker and application passed private health checks. Production
+  email delivery, public forms, analytics and marketing remain disabled.
+- An isolated loopback SMTP sink accepted all three multipart messages.
+  A controlled rejection recorded recipient data and the raw relay reply
+  in the native Odoo failure log. Private email activation remains blocked
+  pending scoped log privacy remediation and approval of the mail profile
+  and controlled test delivery.
+
 ## MM-010D — transactional email implementation
 
 - Added three English transactional templates and an optional Odoo native
