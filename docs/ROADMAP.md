@@ -129,17 +129,23 @@ Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commerc
   workspace and lacked OrcaSlicer. Its native estimate test could not qualify
   slicing or establish a regression. The native AMD64 and ARM64 CI jobs use
   the backend image with OrcaSlicer for integration coverage.
-- **Commercial SQLite lease contention.** In local Docker validation,
-  `test_commercial_delivery.TestOutbox.test_lease_fencing_with_competing_workers_and_recovery`
-  exhausted the existing 100 ms busy wait at `BEGIN IMMEDIATE` on the
-  container's default writable filesystem. The same test failed on the
-  pre-MM-010E baseline `dc656d8` and with MM-010E. It passed with its database
-  on temporary tmpfs using the same timeout and assertions. That result
-  verifies lease fencing in the tmpfs run. Persistent-volume behaviour
-  remains unresolved. Production could see delayed or failed write attempts
-  if concurrent writers exceed the same wait. Investigate on a
-  representative persistent volume with realistic concurrent capture and
-  delivery, and measure lock waits and transaction duration.
+- **Commercial SQLite lease contention.** The lease-fencing test exhausted
+  the 100 ms busy wait on the local container's writable filesystem before
+  and after MM-010E, and later in CI run `47322136804` on tmpfs. The CI
+  failure occurred when an already migrated database acquired a write lock
+  for its schema check. A local held-writer test reproduced that unnecessary
+  contention. The hotfix skips the schema transaction for version 3.
+  A named Docker volume also exposed contention during connection pragmas
+  and necessary migration and outbox locks. Each of these pre-transaction
+  stages retries `SQLITE_BUSY` up to five times, with 500 ms of backoff
+  in total and the existing 100 ms SQLite timeout per attempt. Longer
+  contention can still surface as a storage error. The worker continues
+  polling and reconciles an expired lease before another send. The unchanged
+  lease test went from 0/50 to 30/30 on a local named Docker volume and
+  passed 50/50 on restricted tmpfs with the fix. Production qualification
+  still requires representative concurrent capture, cleanup and delivery
+  on the deployment volume, with lock wait and transaction duration
+  measurements.
 - Existing frontend lint failure: `react-hooks/set-state-in-effect` in the model-analysis effect of `frontend/src/App.tsx`. Reproduced from the pre-MM-003 `HEAD`; resolve in a focused viewer/state refactor without disabling lint rules. It is unrelated to concurrency/timeout error handling.
 - MM-006 limits ingress rates/active requests and inactive uploads, but continuously slow bodies can occupy slots indefinitely. NPM may buffer before frontend controls apply; actual edge controls require deployment review. Partial-header attacks, NAT/shared budgets, IPv6 rotation, multi-instance budgets and distributed starvation remain limitations. No absolute upload deadline, disk quota, authentication or DDoS guarantee is added.
 - No hard total request or geometry-processing timeout. Cancellation cannot forcibly stop a Python worker thread.

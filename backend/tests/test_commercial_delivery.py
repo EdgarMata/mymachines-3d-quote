@@ -1,5 +1,5 @@
 import concurrent.futures
-from contextlib import contextmanager, redirect_stdout
+from contextlib import closing, contextmanager, redirect_stdout
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
@@ -172,6 +172,64 @@ class TestOutbox(unittest.TestCase):
         self.assertFalse(self.outbox.finish(first, self.now, "permanent_failure", code="authorization"))
         self.assertEqual(self.event()["status"], "delivered")
 
+    def test_existing_schema_allows_parallel_readers_during_writer_contention(self):
+        def read(_):
+            return self.events()
+
+        with self.store.connect() as writer:
+            writer.execute("BEGIN IMMEDIATE")
+            try:
+                writer.execute("UPDATE delivery_events SET status='retry' WHERE id=?", (self.event_id,))
+                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                    for events in pool.map(read, range(16)):
+                        self.assertEqual(events[self.event_id], "awaiting_integration")
+                with self.assertRaises(sqlite3.OperationalError) as raised:
+                    self.worker.step()
+                self.assertIn(raised.exception.sqlite_errorcode & 0xFF, (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED))
+                self.assertEqual(self.rpc.calls, [])
+            finally:
+                writer.rollback()
+        self.assertTrue(self.worker.step())
+        self.assertEqual([op for op, _ in self.rpc.calls], ["send"])
+        self.assertEqual(self.event()["status"], "delivered")
+
+    def test_contended_finish_recovers_by_lookup_after_lease_expiry(self):
+        send = self.rpc.send
+        with self.store.connect() as writer:
+            def send_then_hold_lock(payload):
+                result = send(payload)
+                writer.execute("BEGIN IMMEDIATE")
+                return result
+
+            try:
+                with patch.object(self.rpc, "send", side_effect=send_then_hold_lock):
+                    with self.assertRaises(sqlite3.OperationalError) as raised:
+                        self.worker.step()
+                self.assertIn(raised.exception.sqlite_errorcode & 0xFF, (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED))
+                self.assertEqual(self.event()["status"], "leased")
+            finally:
+                writer.rollback()
+
+        self.assertFalse(self.worker.step())
+        self.now += self.limits.lease_seconds
+        self.assertTrue(self.worker.step())
+        self.assertEqual([op for op, _ in self.rpc.calls], ["send", "lookup"])
+        self.assertEqual(self.event()["status"], "delivered")
+
+    def test_transient_claim_contention_retries_only_lock_acquisition(self):
+        with self.store.connect() as writer:
+            writer.execute("BEGIN IMMEDIATE")
+
+            def release(_):
+                self.assertEqual(self.rpc.calls, [])
+                writer.rollback()
+
+            with patch("app.services.private_sqlite.sleep", side_effect=release) as pause:
+                self.assertTrue(self.worker.step())
+            pause.assert_called_once()
+        self.assertEqual([op for op, _ in self.rpc.calls], ["send"])
+        self.assertEqual(self.event()["status"], "delivered")
+
     def test_due_retries_precede_newer_requests_and_require_the_correct_receipt(self):
         self.rpc.failure = "rpc_unavailable"
         self.worker.step()
@@ -249,6 +307,52 @@ class TestOutbox(unittest.TestCase):
 
 
 class TestMigration(unittest.TestCase):
+    def test_connection_setup_recovers_after_exclusive_lock_released(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = CommercialFeatures(storage_dir=Path(directory))
+            store = EstimateStore(settings)
+            with store.connect() as writer:
+                writer.execute("BEGIN EXCLUSIVE")
+                with patch("app.services.private_sqlite.sleep", side_effect=lambda _: writer.rollback()) as pause:
+                    with store.connect() as reader:
+                        self.assertFalse(reader.in_transaction)
+                        page_size = reader.execute("PRAGMA page_size").fetchone()[0]
+                        maximum = reader.execute("PRAGMA max_page_count").fetchone()[0]
+                        self.assertEqual(maximum, settings.max_database_bytes // page_size)
+                pause.assert_called_once()
+
+    def test_concurrent_initialization_exposes_only_the_complete_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = CommercialFeatures(storage_dir=Path(directory) / "new")
+            ready = threading.Barrier(8)
+
+            def open_store(_):
+                ready.wait(timeout=5)
+                with EstimateStore(settings).connect() as connection:
+                    self.assertFalse(connection.in_transaction)
+                    self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
+                    self.assertEqual(connection.execute("PRAGMA foreign_keys").fetchone()[0], 1)
+                    self.assertEqual(connection.execute("PRAGMA secure_delete").fetchone()[0], 1)
+                    self.assertEqual(connection.execute("SELECT COUNT(receipt) FROM delivery_events").fetchone()[0], 0)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                list(pool.map(open_store, range(8)))
+
+    def test_unknown_version_and_unrecognized_database_are_rejected(self):
+        for version, message in ((999, "Unsupported commercial schema version"), (0, "Unrecognized database")):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as directory:
+                database = Path(directory) / "estimates.sqlite3"
+                database.touch(mode=0o600)
+                with closing(sqlite3.connect(database, isolation_level=None)) as connection:
+                    connection.execute("CREATE TABLE unrelated (value TEXT)")
+                    connection.execute("INSERT INTO unrelated VALUES ('preserve')")
+                    connection.execute(f"PRAGMA user_version={version}")
+                    with self.assertRaisesRegex(ValueError, message):
+                        with EstimateStore(CommercialFeatures(storage_dir=database.parent)).connect():
+                            self.fail("An unsupported store was opened.")
+                    self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], version)
+                    self.assertEqual(connection.execute("SELECT value FROM unrelated").fetchone()[0], "preserve")
+
     def test_schema_two_preserves_held_and_email_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "estimates.sqlite3"

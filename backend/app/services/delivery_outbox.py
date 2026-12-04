@@ -8,6 +8,7 @@ import secrets
 
 from app.services.odoo_delivery import REFERENCE, RpcFailure, checked_response, prepare_payload
 from app.services import commercial_analytics
+from app.services.private_sqlite import begin_immediate
 
 
 PENDING = ("awaiting_integration", "retry", "leased")
@@ -40,7 +41,7 @@ class DeliveryOutbox:
     @contextmanager
     def _write(self):
         with self.store.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+            begin_immediate(connection)
             try:
                 yield connection
                 connection.commit()

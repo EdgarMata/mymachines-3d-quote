@@ -16,6 +16,26 @@
   CI configuration-isolation, HTTP contracts and price rollback step passed
   locally on AMD64 with the pinned OrcaSlicer image. All 11 Nginx checks passed
   and the synthetic price returned from EUR 27.25 to EUR 10.00.
+- CI run `47322136804` passed AMD64 and ARM64 and exposed SQLite lock
+  contention in the delivery job on tmpfs. With a writer holding a lock, a
+  schema-v3 reader reproduced `SQLITE_BUSY` at the redundant schema
+  `BEGIN IMMEDIATE`. Current-schema connections now skip that transaction.
+  Initialization and upgrades still acquire the write lock and recheck the
+  version before migrating. A named Docker volume also reproduced contention
+  during page-budget setup and legitimate write-lock acquisitions. Connection
+  setup and write-lock acquisition for migrations and the outbox now allow
+  up to six attempts for `SQLITE_BUSY` before a transaction begins, keeping
+  the 100 ms SQLite timeout per attempt. Transaction bodies, commits and RPC
+  calls retain their existing handling.
+- The unchanged competing-worker test passed 50/50 repetitions on restricted
+  tmpfs both before and after the hotfix. On a named Docker volume it passed
+  0/50 before and 30/30 after. Additional concurrent initialization and
+  reader tests passed 50/50 each on tmpfs and 10/10 each on the named volume.
+  The exact restricted CI worker command and the named-volume worker suite
+  both passed all 27 tests, including the original 21. The 60 snapshot,
+  commercial request and analytics tests also passed, covering schema-v1
+  migration alongside the worker's schema-v2 regression. Production storage
+  remains a separate qualification.
 - Added shared System, Light and Dark appearance, a responsive administration
   layout with ten routes and an authenticated dashboard. Unavailable metrics
   and planned sections are labelled. The public quotation flow keeps its

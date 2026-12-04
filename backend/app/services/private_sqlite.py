@@ -4,6 +4,23 @@ from contextlib import contextmanager
 import os
 import sqlite3
 import stat
+from time import sleep
+
+
+def retry_busy_before_transaction(connection, operation):
+    """Run connection setup or lock acquisition that makes no database changes."""
+    for delay in (0.02, 0.04, 0.08, 0.16, 0.20, None):
+        try:
+            return operation()
+        except sqlite3.OperationalError as error:
+            if (delay is None or connection.in_transaction
+                    or error.sqlite_errorcode & 0xFF != sqlite3.SQLITE_BUSY):
+                raise
+        sleep(delay)
+
+
+def begin_immediate(connection):
+    retry_busy_before_transaction(connection, lambda: connection.execute("BEGIN IMMEDIATE"))
 
 
 @contextmanager

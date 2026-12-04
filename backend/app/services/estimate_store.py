@@ -13,7 +13,7 @@ import uuid
 
 from app.services.commercial_schema import migrate_delivery, migrate_leads
 from app.services.estimate_inputs import canonical_json, digest
-from app.services.private_sqlite import private_sqlite
+from app.services.private_sqlite import begin_immediate, private_sqlite, retry_busy_before_transaction
 
 
 logger = logging.getLogger(__name__)
@@ -33,48 +33,58 @@ class EstimateStore:
     @contextmanager
     def connect(self):
         with private_sqlite(self.settings.storage_dir, "estimates.sqlite3") as connection:
-            if connection.execute("PRAGMA user_version").fetchone()[0] not in {0, 1, 2, SCHEMA_VERSION}:
-                raise ValueError("Unsupported commercial schema version.")
-            connection.execute("PRAGMA foreign_keys=ON")
-            connection.execute("PRAGMA secure_delete=ON")
-            page_size = connection.execute("PRAGMA page_size").fetchone()[0]
-            maximum = self.settings.max_database_bytes // page_size
-            effective = connection.execute(f"PRAGMA max_page_count={maximum}").fetchone()[0]
-            if effective > maximum:
-                raise ValueError("Storage exceeds its configured page budget.")
-            # Migrations and writers serialize across connections/processes.
-            connection.execute("BEGIN IMMEDIATE")
-            try:
-                version = connection.execute("PRAGMA user_version").fetchone()[0]
-                if version == 0:
-                    if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone():
-                        raise ValueError("Unrecognized database.")
-                    connection.execute("CREATE TABLE configuration_revisions ("
-                                       "id TEXT PRIMARY KEY, private_digest TEXT NOT NULL UNIQUE)")
-                    connection.execute("CREATE TABLE estimate_snapshots ("
-                                       "reference TEXT PRIMARY KEY, token_hash TEXT NOT NULL,"
-                                       "created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,"
-                                       "configuration_revision TEXT NOT NULL REFERENCES configuration_revisions(id),"
-                                       "payload TEXT NOT NULL)")
-                    connection.execute("CREATE INDEX snapshot_expiration ON estimate_snapshots(expires_at)")
-                    connection.execute("CREATE INDEX snapshot_revision ON estimate_snapshots(configuration_revision)")
-                    connection.execute("PRAGMA user_version=1")
-                    version = 1
-                if version == 1:
-                    migrate_leads(connection)
-                    connection.execute("PRAGMA user_version=2")
-                    version = 2
-                if version == 2:
-                    migrate_delivery(connection)
-                    connection.execute("PRAGMA user_version=3")
-                    version = 3
-                if version != SCHEMA_VERSION:
-                    raise ValueError("Unsupported commercial schema version.")
-                connection.execute("COMMIT")
-            except BaseException:
-                connection.rollback()
-                raise
+            version = retry_busy_before_transaction(connection, lambda: self._configure_connection(connection))
+            if version != SCHEMA_VERSION:
+                self._migrate(connection)
             yield connection
+
+    def _configure_connection(self, connection):
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if version not in {0, 1, 2, SCHEMA_VERSION}:
+            raise ValueError("Unsupported commercial schema version.")
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA secure_delete=ON")
+        page_size = connection.execute("PRAGMA page_size").fetchone()[0]
+        maximum = self.settings.max_database_bytes // page_size
+        effective = connection.execute(f"PRAGMA max_page_count={maximum}").fetchone()[0]
+        if effective > maximum:
+            raise ValueError("Storage exceeds its configured page budget.")
+        return version
+
+    @staticmethod
+    def _migrate(connection):
+        # A concurrent initializer may have completed while we waited.
+        begin_immediate(connection)
+        try:
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                if connection.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone():
+                    raise ValueError("Unrecognized database.")
+                connection.execute("CREATE TABLE configuration_revisions ("
+                                   "id TEXT PRIMARY KEY, private_digest TEXT NOT NULL UNIQUE)")
+                connection.execute("CREATE TABLE estimate_snapshots ("
+                                   "reference TEXT PRIMARY KEY, token_hash TEXT NOT NULL,"
+                                   "created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,"
+                                   "configuration_revision TEXT NOT NULL REFERENCES configuration_revisions(id),"
+                                   "payload TEXT NOT NULL)")
+                connection.execute("CREATE INDEX snapshot_expiration ON estimate_snapshots(expires_at)")
+                connection.execute("CREATE INDEX snapshot_revision ON estimate_snapshots(configuration_revision)")
+                connection.execute("PRAGMA user_version=1")
+                version = 1
+            if version == 1:
+                migrate_leads(connection)
+                connection.execute("PRAGMA user_version=2")
+                version = 2
+            if version == 2:
+                migrate_delivery(connection)
+                connection.execute("PRAGMA user_version=3")
+                version = 3
+            if version != SCHEMA_VERSION:
+                raise ValueError("Unsupported commercial schema version.")
+            connection.execute("COMMIT")
+        except BaseException:
+            connection.rollback()
+            raise
 
     def _expire(self, connection, now):
         batch = self.settings.cleanup_batch_size
