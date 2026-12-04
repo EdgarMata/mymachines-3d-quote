@@ -7,6 +7,7 @@ import random
 import secrets
 
 from app.services.odoo_delivery import REFERENCE, RpcFailure, checked_response, prepare_payload
+from app.services import commercial_analytics
 
 
 PENDING = ("awaiting_integration", "retry", "leased")
@@ -112,13 +113,37 @@ class DeliveryOutbox:
         elif receipt is not None:
             raise ValueError("Only a successful delivery can have a receipt.")
         with self._write() as connection:
-            return connection.execute(
+            updated = connection.execute(
                 "UPDATE delivery_events SET status=?, next_attempt_at=?, failure_code=?, receipt=?, "
                 "lease_token=NULL, lease_until=NULL, updated_at=? "
                 "WHERE id=? AND target=? AND status='leased' AND lease_token=? AND lease_until>?",
                 (status, now + delay, code, json.dumps(receipt, sort_keys=True) if receipt else None,
                  now, claim.event_id, self.target, claim.token, now),
             ).rowcount == 1
+
+        if updated and receipt and commercial_analytics.available(self.store.settings):
+            self._measure_delivery(claim, receipt)
+        return updated
+
+    def _measure_delivery(self, claim, receipt):
+        try:
+            with self.store.connect() as connection:
+                row = connection.execute(
+                    "SELECT json_extract(snapshot_json,'$.measurement_v1'), json_extract(contact_json,'$.attribution') "
+                    "FROM lead_requests WHERE id=?", (claim.request_id,),
+                ).fetchone()
+            if row is None or row[0] != 1:
+                return
+            campaign = json.loads(row[1]) if row[1] else None
+            if self.target == "odoo":
+                event = f"crm_{receipt['crm_type']}_confirmed"
+                identity = f"crm:{self.destination.fingerprint}:{receipt['crm_id']}"
+            else:
+                event = "email_accepted_by_odoo"
+                identity = f"email:{self.target}:{claim.event_id}"
+            commercial_analytics.record(self.store.settings, (event,), identity, campaign)
+        except Exception:
+            commercial_analytics.logger.warning("Commercial analytics storage is unavailable.")
 
     def _validate_receipt(self, receipt, reference):
         return checked_response(receipt, reference, lookup=False)

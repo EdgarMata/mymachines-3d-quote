@@ -1,0 +1,56 @@
+"""Open operator-owned SQLite files through an anchored directory descriptor."""
+
+from contextlib import contextmanager
+import os
+import sqlite3
+import stat
+
+
+@contextmanager
+def private_sqlite(path, filename, *, timeout=0.1, readonly=False):
+    """Anchor a fixed SQLite filename in a private directory without symlinks."""
+    if path is None or not path.is_absolute():
+        raise ValueError("Private storage is not configured.")
+    directory = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
+    connection = None
+    try:
+        for index, part in enumerate(path.parts[1:]):
+            if part in {".", ".."}:
+                raise ValueError("Invalid storage directory.")
+            if not readonly and index == len(path.parts) - 2:
+                try:
+                    os.mkdir(part, mode=0o700, dir_fd=directory)
+                except FileExistsError:
+                    pass
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        info = os.fstat(directory)
+        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
+            raise ValueError("Storage directory must be private and application-owned.")
+        for suffix in ("", "-journal", "-wal", "-shm"):
+            name = filename + suffix
+            try:
+                info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            except FileNotFoundError:
+                if suffix or readonly:
+                    continue
+                try:
+                    descriptor = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                                         0o600, dir_fd=directory)
+                except FileExistsError:
+                    pass  # Another initializer won; validate its entry below.
+                else:
+                    os.close(descriptor)
+                info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077):
+                raise ValueError("Storage files must be private regular files.")
+        mode = "ro" if readonly else "rw"
+        connection = sqlite3.connect(f"file:/proc/self/fd/{directory}/{filename}?mode={mode}",
+                                     timeout=timeout, isolation_level=None, uri=True)
+        yield connection
+    finally:
+        if connection is not None:
+            connection.close()
+        os.close(directory)

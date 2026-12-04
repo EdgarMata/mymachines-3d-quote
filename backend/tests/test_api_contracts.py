@@ -180,10 +180,19 @@ class TestPublicContracts(unittest.TestCase):
         # FastAPI keeps included routers deferred; inspect their declared routes
         # too, and confirm registration using the generated schema.
         routes = {route.path: route for route in (*main.app.routes, *main.legacy.routes) if isinstance(route, APIRoute)}
-        self.assertEqual(set(routes), {"/", "/health", "/options", "/upload", "/slice", "/analyze", "/estimate", "/commercial/options", "/commercial/requests/email-estimate", "/commercial/requests/manufacturing-quote"})
+        self.assertEqual(set(routes), {
+            "/", "/health", "/options", "/upload", "/slice", "/analyze", "/estimate",
+            "/commercial/options", "/commercial/requests/email-estimate",
+            "/commercial/requests/manufacturing-quote", "/commercial/analytics/{event}",
+        })
         self.assertEqual(set(main.app.openapi()["paths"]), set(routes))
         for route in routes.values():
-            self.assertIsNotNone(route.response_model, route.path)
+            if route.path == "/commercial/analytics/{event}":
+                self.assertEqual(route.status_code, 204)
+                self.assertEqual(route.methods, {"POST"})
+                self.assertIsNone(route.response_model)
+            else:
+                self.assertIsNotNone(route.response_model, route.path)
         # Direct JSONResponse paths are reviewed errors, not raw service results.
         response = self.client.post("/estimate")
         self.assertEqual(response.status_code, 422)
@@ -276,7 +285,12 @@ class TestPublicContracts(unittest.TestCase):
         for endpoint in ("/docs", "/redoc", "/docs/oauth2-redirect"):
             self.assertEqual(self.client.get(endpoint).status_code, 200)
         schema = self.client.get("/openapi.json").json()
-        self.assertEqual(set(schema["paths"]), {"/", "/health", "/options", "/upload", "/slice", "/analyze", "/estimate", "/commercial/options", "/commercial/requests/email-estimate", "/commercial/requests/manufacturing-quote"})
+        self.assertEqual(set(schema["paths"]), {
+            "/", "/health", "/options", "/upload", "/slice", "/analyze", "/estimate",
+            "/commercial/options", "/commercial/requests/email-estimate",
+            "/commercial/requests/manufacturing-quote", "/commercial/analytics/{event}",
+        })
+        self.assertNotIn("content", schema["paths"]["/commercial/analytics/{event}"]["post"]["responses"]["204"])
         self.assertEqual(schema["paths"]["/estimate"]["post"]["responses"]["422"]["content"]["application/json"]["schema"],
                          {"$ref": "#/components/schemas/ErrorResponse"})
         for component in schema["components"]["schemas"].values():

@@ -3,7 +3,9 @@ import type { FormEvent } from "react";
 import { authorizationFresh, submitLead } from "../commercial";
 import type { CommercialOptions, Contact, EstimateAuthorization, LeadKind } from "../commercial";
 
-export default function CommercialActions({ auth, file }: { auth: EstimateAuthorization; file: File | null }) {
+export default function CommercialActions({ auth, file, measurement }: {
+  auth: EstimateAuthorization; file: File | null; measurement: () => Record<string, string>;
+}) {
   const [options, setOptions] = useState<CommercialOptions | null>(null);
   const [kind, setKind] = useState<LeadKind | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -34,14 +36,15 @@ export default function CommercialActions({ auth, file }: { auth: EstimateAuthor
       {options.manufacturing_quote && file && <button type="button" onClick={() => setKind("manufacturing_quote")}>Request a Manufacturing Quote</button>}
     </div>
     {kind && <CommercialForm key={kind} kind={kind} auth={auth} file={file}
-      notice={options.privacy_notice} close={() => setKind(null)}
+      notice={options.privacy_notice} measurement={measurement} close={() => setKind(null)}
       refresh={() => { setOptions(null); setKind(null); setRefresh(value => value + 1); }} />}
   </section>;
 }
 
-function CommercialForm({ kind, auth, file, notice, close, refresh }: {
+function CommercialForm({ kind, auth, file, notice, close, refresh, measurement }: {
   kind: LeadKind; auth: EstimateAuthorization; file: File | null;
   notice: NonNullable<CommercialOptions["privacy_notice"]>; close: () => void; refresh: () => void;
+  measurement: () => Record<string, string>;
 }) {
   const manufacturing = kind === "manufacturing_quote";
   const [contact, setContact] = useState<Contact>({ email: "", full_name: "", privacy_notice_version: notice.version,
@@ -67,7 +70,7 @@ function CommercialForm({ kind, auth, file, notice, close, refresh }: {
     controller.current = new AbortController();
     key.current ??= crypto.randomUUID();
     try {
-      const result = await submitLead(kind, auth, contact, key.current, file, controller.current.signal);
+      const result = await submitLead(kind, auth, contact, key.current, file, controller.current.signal, fetch, measurement());
       if (!controller.current.signal.aborted) setReceipt(result.message);
     } catch (reason) {
       if (!controller.current.signal.aborted) setError(reason instanceof Error ? reason.message : "Unable to save the request.");

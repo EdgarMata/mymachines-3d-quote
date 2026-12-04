@@ -1,4 +1,22 @@
-# Project status — 2026-12-03
+# Project status — 2026-12-04
+
+## MM-010E — commercial analytics and attribution foundation
+
+- Added independent measurement and campaign choices in the synthetic
+  development preview. The server gates both choices, binds approved
+  attribution to the authorized estimate and records commercial conversions
+  from committed requests and delivery receipts.
+- Versioned event counts use a separately bounded private SQLite file.
+  The operator CLI reports activity over a selected interval, optionally
+  by campaign. Existing commercial schema and delivery contracts are
+  compatible. Production collection and all provider integrations remain
+  disabled. The report contract is available for future MM-011 integration.
+  See [Commercial analytics](COMMERCIAL_ANALYTICS.md).
+- The focused backend suites passed 88 tests with temporary SQLite
+  storage in memory. The existing worker lease concurrency test exhausted
+  its short lock wait on the local container filesystem before and after the
+  change. All 14 frontend tests and the build passed. The browser
+  observation test verifies opt-out and omission of the page referrer.
 
 ## MM-010D.5 — private template deployment complete
 

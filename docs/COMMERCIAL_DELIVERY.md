@@ -129,6 +129,12 @@ schema-3-aware backend before either process opens the migrated datastore.
 
 ## Operator checks and replay
 
+The optional MM-010E synthetic development preview records a measurement
+after a consented request's delivery receipt has committed locally under
+its current lease. The analytics budget is separate, and a failed recording
+does not change outbox state. Production delivery does not collect these
+measurements. See [Commercial analytics](COMMERCIAL_ANALYTICS.md).
+
 Run the following inside the private worker container with
 `python -m app.commercial_worker <command>`. Use the same Compose files and
 profile when invoking it through `docker compose exec commercial-delivery`.

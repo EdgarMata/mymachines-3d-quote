@@ -88,7 +88,8 @@ qualification and approved activation. The [Odoo 18 Community addon](docs/ODOO_I
 provides the authenticated CRM destination. The separate
 [private delivery worker](docs/COMMERCIAL_DELIVERY.md) is available for controlled
 validation. [Transactional email](docs/TRANSACTIONAL_EMAIL.md) uses the private
-Odoo mail queue and defaults to disabled. Analytics remains pending. See
+Odoo mail queue and defaults to disabled. [Commercial analytics](docs/COMMERCIAL_ANALYTICS.md)
+is available only as an opt-in synthetic local preview. See
 [Commercial requests](docs/COMMERCIAL_REQUESTS.md) and
 [Commercial foundation](docs/COMMERCIAL_FOUNDATION.md) for private storage,
 configuration, limits and failure behavior. Estimates remain free of mandatory

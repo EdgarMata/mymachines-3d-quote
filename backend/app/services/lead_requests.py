@@ -1,4 +1,4 @@
-"""Local-only commercial capture. No delivery, analytics or CRM calls."""
+"""Local-only commercial capture and optional measurement of durable requests."""
 
 import hashlib
 import hmac
@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api_config import load_api_settings
 from app.services.estimate_inputs import canonical_json, digest
+from app.services import commercial_analytics
+from app.services.campaign_attribution import approved_campaign, campaign_available
 
 
 PRIVACY_VERSION = "commercial-preview-v1"
@@ -143,7 +145,8 @@ def capacity(connection, settings):
 def public_options(settings):
     from app.services.estimate_store import EstimateStore
     disabled = {"email_estimate": False, "manufacturing_quote": False,
-                "analytics": False, "campaign_attribution": False}
+                "analytics": commercial_analytics.available(settings),
+                "campaign_attribution": campaign_available(settings)}
     if not preview_enabled(settings):
         return disabled
     try:
@@ -157,13 +160,12 @@ def public_options(settings):
     except Exception:
         return disabled
     return {**disabled, "email_estimate": True, "manufacturing_quote": stored < settings.max_manufacturing_bytes,
-            "campaign_attribution": settings.campaign_attribution,
             "development_preview": True, "privacy_notice": {"version": privacy_version(settings), "text": PRIVACY_TEXT,
                 "request_retention_days": settings.request_retention_seconds / 86400,
                 "manufacturing_retention_days": settings.manufacturing_retention_seconds / 86400}}
 
 
-def create_lead(settings, kind, data, token, key, contents=None, now=None):
+def create_lead(settings, kind, data, token, key, contents=None, now=None, *, measure=False, campaign=None):
     from app.services.estimate_store import EstimateStore
     now = int(time.time()) if now is None else now
     if data.privacy_notice_version != privacy_version(settings):
@@ -208,6 +210,14 @@ def create_lead(settings, kind, data, token, key, contents=None, now=None):
             request_id = uuid.uuid4().hex
             previous = connection.execute("SELECT id FROM lead_requests WHERE estimate_reference=? AND email_identity=? "
                                           "AND kind='email_estimate'", (data.estimate_reference, identity)).fetchone()
+            captured_campaign = approved_campaign(settings, campaign) if campaign == snapshot.get("preview_campaign") else None
+            contact["attribution"] = captured_campaign
+            # Freeze the purpose-specific choice at durable capture. Later
+            # worker measurements cannot opt in an earlier request.
+            snapshot.pop("preview_campaign", None)
+            measurement = measure and commercial_analytics.available(settings)
+            if measurement:
+                snapshot["measurement_v1"] = True
             contact["privacy_recorded_at"] = now
             contact["privacy_notice_text"] = PRIVACY_TEXT
             connection.execute("INSERT INTO lead_requests VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -224,10 +234,12 @@ def create_lead(settings, kind, data, token, key, contents=None, now=None):
                 connection.execute("INSERT INTO delivery_events (id,request_id,target,status) VALUES (?,?,?,?)",
                                    (uuid.uuid4().hex, request_id, target, "awaiting_integration"))
             connection.execute("COMMIT")
-            return receipt(request_id)
         except BaseException:
             connection.rollback()
             raise
+    if measurement:
+        commercial_analytics.record(settings, (f"{kind}_requested",), f"request:{request_id}", captured_campaign)
+    return receipt(request_id)
 
 
 def receipt(reference):

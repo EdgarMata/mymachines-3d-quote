@@ -153,7 +153,7 @@ class PrivacyNotice(PublicModel):
 class CommercialOptions(PublicModel):
     email_estimate: bool = False
     manufacturing_quote: bool = False
-    analytics: Literal[False] = False
+    analytics: bool = False
     campaign_attribution: bool = False
     development_preview: bool = False
     privacy_notice: PrivacyNotice | None = None

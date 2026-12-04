@@ -53,7 +53,7 @@ jobs:
       - name: Build Docker images
         run: docker compose build
 
-      - name: Run frontend error handling tests
+      - name: Run frontend error handling and commercial preview tests
         run: |
           docker run --rm \
             -v "${PWD}/frontend:/app:ro" \

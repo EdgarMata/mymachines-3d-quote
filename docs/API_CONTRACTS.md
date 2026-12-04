@@ -18,7 +18,11 @@ separate and optional; no public contact/file/status lookup is added. See
 `GET /commercial/options` exposes only supported public capabilities:
 `email_estimate`, `manufacturing_quote`, `analytics`, `campaign_attribution`.
 All remain false by default and in production. B.2 adds explicitly gated local
-preview capabilities; reserved integration switches alone never enable delivery. Existing generic Nginx API budgets cover this new endpoint.
+preview capabilities. MM-010E adds two independent measurement and campaign
+capabilities for synthetic development. Those capabilities use optional
+request headers and a write-only browser observation endpoint with no
+analytics data in its response. Existing generic Nginx API budgets apply.
+See [Commercial analytics](COMMERCIAL_ANALYTICS.md).
 
 A successful `/estimate` may include an optional `commercial` object containing
 only `estimate_reference`, `authorization_token`, `expires_at` (UTC Unix seconds).

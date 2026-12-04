@@ -8,6 +8,8 @@ export type EstimateAuthorization = {
 export type CommercialOptions = {
   email_estimate: boolean;
   manufacturing_quote: boolean;
+  analytics?: boolean;
+  campaign_attribution?: boolean;
   development_preview?: boolean;
   privacy_notice?: {
     version: string;
@@ -40,10 +42,10 @@ export function estimateGate() {
 
 export async function submitLead(kind: LeadKind, auth: EstimateAuthorization,
   contact: Contact, key: string, file: File | null, signal?: AbortSignal,
-  transport: typeof fetch = fetch) {
+  transport: typeof fetch = fetch, measurement: Record<string, string> = {}) {
   if (!authorizationFresh(auth)) throw new Error("This estimate has expired. Please calculate a new estimate.");
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${auth.authorization_token}`, "Idempotency-Key": key,
+    ...measurement, Authorization: `Bearer ${auth.authorization_token}`, "Idempotency-Key": key,
   };
   const metadata = { ...contact, estimate_reference: auth.estimate_reference };
   let body: BodyInit;

@@ -16,9 +16,12 @@ deployment qualification and activation. MM-010D adds a separately gated
 [transactional email queue](TRANSACTIONAL_EMAIL.md) using the existing Odoo
 mail infrastructure. MM-010D functional development is complete and the version 2
 templates are deployed privately with email delivery disabled. The public
-email release gates remain pending. MM-010E and MM-011 development may proceed
-independently. MM-011 remains mandatory before public launch, and the remaining
-MM-008B tests are pending.
+email release gates remain pending. MM-010E adds opt-in first-party
+[commercial analytics](COMMERCIAL_ANALYTICS.md) and approved campaign
+attribution in the synthetic development preview. Production measurement
+requires separate approval. MM-011 can use the private reporting contract
+and remains mandatory before public launch. The remaining MM-008B tests are
+pending.
 
 ## Current baseline and approved commercial milestones
 
@@ -100,6 +103,17 @@ All numerical limits above are provisional engineering proposals, not approved c
 Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commercial prices and physical print qualification; frontend bundle splitting; new materials/machines/features. Do not expand scope until current release gates are addressed.
 
 ## Technical debt and remaining validation
+- **Commercial SQLite lease contention.** In local Docker validation,
+  `test_commercial_delivery.TestOutbox.test_lease_fencing_with_competing_workers_and_recovery`
+  exhausted the existing 100 ms busy wait at `BEGIN IMMEDIATE` on the
+  container's default writable filesystem. The same test failed on the
+  pre-MM-010E baseline `dc656d8` and with MM-010E. It passed with its database
+  on temporary tmpfs using the same timeout and assertions. That result
+  verifies lease fencing in the tmpfs run. Persistent-volume behaviour
+  remains unresolved. Production could see delayed or failed write attempts
+  if concurrent writers exceed the same wait. Investigate on a
+  representative persistent volume with realistic concurrent capture and
+  delivery, and measure lock waits and transaction duration.
 - Existing frontend lint failure: `react-hooks/set-state-in-effect` in the model-analysis effect of `frontend/src/App.tsx`. Reproduced from the pre-MM-003 `HEAD`; resolve in a focused viewer/state refactor without disabling lint rules. It is unrelated to concurrency/timeout error handling.
 - MM-006 limits ingress rates/active requests and inactive uploads, but continuously slow bodies can occupy slots indefinitely. NPM may buffer before frontend controls apply; actual edge controls require deployment review. Partial-header attacks, NAT/shared budgets, IPv6 rotation, multi-instance budgets and distributed starvation remain limitations. No absolute upload deadline, disk quota, authentication or DDoS guarantee is added.
 - No hard total request or geometry-processing timeout. Cancellation cannot forcibly stop a Python worker thread.

@@ -1,6 +1,7 @@
 import CommercialActions from "./components/CommercialActions";
 import { estimateGate } from "./commercial";
-import type { EstimateAuthorization } from "./commercial";
+import type { CommercialOptions, EstimateAuthorization } from "./commercial";
+import { browserEvent, firstTouchCampaign, previewHeaders } from "./analytics";
 import { responseError } from "./apiErrors";
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
@@ -158,6 +159,34 @@ function App() {
 
   const [estimate, setEstimate] = useState<EstimateResponse | null>(null);
   const gate = useRef(estimateGate());
+  const [preview, setPreview] = useState<CommercialOptions | null>(null);
+  const [analyticsChoice, setAnalyticsChoice] = useState(false);
+  const [campaignChoice, setCampaignChoice] = useState(false);
+  const measurement = useRef<Parameters<typeof previewHeaders>[0]>({ analytics: false, campaign: null });
+  const visitRecorded = useRef(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/commercial/options", { cache: "no-store", signal: controller.signal }).then(async response => {
+      if (response.ok && !controller.signal.aborted) setPreview(await response.json());
+    }).catch(() => { /* Keep optional measurement independent of quotation. */ });
+    return () => controller.abort();
+  }, []);
+
+  function chooseAnalytics(accepted: boolean) {
+    measurement.current.analytics = accepted;
+    setAnalyticsChoice(accepted);
+    if (accepted && !visitRecorded.current) {
+      visitRecorded.current = true;
+      browserEvent("application_visit", measurement.current);
+    }
+  }
+
+  function chooseCampaign(accepted: boolean) {
+    measurement.current.campaign = accepted ? firstTouchCampaign(window.location.search) : null;
+    setCampaignChoice(accepted);
+  }
+
   function invalidateEstimate() {
     gate.current.invalidate();
     setEstimate(null);
@@ -233,6 +262,7 @@ function App() {
 
         const response = await fetch(`/api/analyze?${params.toString()}`, {
           method: "POST",
+          headers: previewHeaders(measurement.current),
           body: formData,
           signal: controller.signal,
         });
@@ -295,6 +325,7 @@ function App() {
 
       const response = await fetch(`/api/estimate?${params.toString()}`, {
         method: "POST",
+        headers: previewHeaders(measurement.current),
         body: formData,
       });
 
@@ -346,6 +377,25 @@ function App() {
 
       <main className="quote-container">
         <section className="quote-card">
+          {(preview?.analytics || preview?.campaign_attribution) && (
+            <fieldset className="commercial-privacy">
+              <legend>Optional measurement · synthetic development preview</legend>
+              {preview.campaign_attribution && (
+                <label className="commercial-check">
+                  <input type="checkbox" checked={campaignChoice}
+                    onChange={event => chooseCampaign(event.target.checked)} />
+                  Keep approved campaign labels for this page and any request I choose to save.
+                </label>
+              )}
+              {preview.analytics && (
+                <label className="commercial-check">
+                  <input type="checkbox" checked={analyticsChoice}
+                    onChange={event => chooseAnalytics(event.target.checked)} />
+                  Allow first-party counts of quote actions and outcomes.
+                </label>
+              )}
+            </fieldset>
+          )}
           <div className="section-heading">
             <h2>Configure your print</h2>
 
@@ -384,6 +434,7 @@ function App() {
               onChange={(event) => {
                 const selectedFile = event.target.files?.[0] ?? null;
 
+                if (selectedFile) browserEvent("model_upload_started", measurement.current);
                 setFile(selectedFile);
 
                 setOrientation({
@@ -605,7 +656,7 @@ function App() {
                   technical review depending on geometry and printability.
                 </p>
                 {estimate.commercial && <CommercialActions key={estimate.commercial.estimate_reference}
-                  auth={estimate.commercial} file={file} />}
+                  auth={estimate.commercial} file={file} measurement={() => previewHeaders(measurement.current)} />}
               </>
             ) : (
               <>

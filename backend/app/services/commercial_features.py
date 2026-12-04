@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.api_config import boolean_setting
 from app.services.printing_config import PROJECT_ROOT
+from app.services.campaign_attribution import campaign_catalog
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,10 @@ class CommercialFeatures:
     campaign_attribution: bool = False
     requests: bool = False
     storage_dir: Path | None = None
+    analytics_storage_dir: Path | None = None
+    analytics_retention_seconds: int = 30 * 86400
+    analytics_max_database_bytes: int = 8 * 1024 * 1024
+    campaign_catalog: frozenset[str] = frozenset()
     retention_seconds: int = 86400
     max_snapshots: int = 10000
     max_database_bytes: int = 64 * 1024 * 1024
@@ -44,15 +49,7 @@ def load_commercial_features() -> CommercialFeatures:
     # SQLite needs room for its schema and indexes before it can store a row.
     if limits["max_database_bytes"] < 131072:
         raise ValueError("COMMERCIAL_MAX_DATABASE_BYTES must be at least 131072 for the versioned schema.")
-    path = os.getenv("COMMERCIAL_STORAGE_DIR")
-    directory = Path(path) if path else None
-    if path is not None:
-        forbidden = (PROJECT_ROOT.resolve(), Path(__file__).resolve().parents[2],
-                     Path("/usr/share/nginx/html"))
-        if (not path or not directory.is_absolute() or ".." in directory.parts
-                or directory == Path("/")
-                or any(directory.resolve().is_relative_to(root) for root in forbidden)):
-            raise ValueError("COMMERCIAL_STORAGE_DIR must be a private absolute directory outside application roots.")
+    directory = private_path("COMMERCIAL_STORAGE_DIR")
     if switches["lead_capture"] and directory is None:
         raise ValueError("Lead capture requires COMMERCIAL_STORAGE_DIR.")
     if switches["requests"] and not switches["lead_capture"]:
@@ -61,4 +58,42 @@ def load_commercial_features() -> CommercialFeatures:
         raise ValueError("Manufacturing retention must not exceed request retention.")
     if limits["request_retention_seconds"] < limits["retention_seconds"]:
         raise ValueError("Request retention must cover the estimate authorization lifetime.")
-    return CommercialFeatures(**switches, storage_dir=directory, **limits)
+    measurement = {}
+    if os.getenv("APP_ENV", "development") == "development":
+        try:
+            measurement["campaign_catalog"] = campaign_catalog(os.getenv("COMMERCIAL_CAMPAIGN_CATALOG", "[]"))
+        except (ValueError, RecursionError):
+            pass  # An invalid catalog disables only campaign matching.
+        if switches["analytics"]:
+            try:
+                analytics_dir = private_path("COMMERCIAL_ANALYTICS_STORAGE_DIR")
+                if analytics_dir and directory and (analytics_dir.is_relative_to(directory)
+                                                    or directory.is_relative_to(analytics_dir)):
+                    raise ValueError("Analytics requires a separate private directory.")
+                retention = analytics_limit("COMMERCIAL_ANALYTICS_RETENTION_SECONDS", 30 * 86400, 60, 90 * 86400)
+                capacity = analytics_limit("COMMERCIAL_ANALYTICS_MAX_DATABASE_BYTES", 8 * 1024 * 1024,
+                                           128 * 1024, 64 * 1024 * 1024)
+                measurement.update(analytics_storage_dir=analytics_dir, analytics_retention_seconds=retention,
+                                   analytics_max_database_bytes=capacity)
+            except (ValueError, OSError, RuntimeError):
+                pass  # No optional storage configuration can disable quoting.
+    return CommercialFeatures(**switches, storage_dir=directory, **limits, **measurement)
+
+
+def analytics_limit(name, default, minimum, maximum):
+    value = os.getenv(name, str(default))
+    if not value.isascii() or not value.isdecimal() or len(value) > 9 or not minimum <= int(value) <= maximum:
+        raise ValueError("Invalid analytics limit.")
+    return int(value)
+
+
+def private_path(name):
+    value = os.getenv(name)
+    if value is None:
+        return None
+    path = Path(value)
+    forbidden = (PROJECT_ROOT.resolve(), Path(__file__).resolve().parents[2], Path("/usr/share/nginx/html"))
+    if (not path.is_absolute() or ".." in path.parts or path == Path("/")
+            or any(path.resolve().is_relative_to(root) for root in forbidden)):
+        raise ValueError(f"{name} must be a private absolute directory outside application roots.")
+    return path

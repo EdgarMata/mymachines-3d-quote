@@ -6,16 +6,14 @@ import hashlib
 import hmac
 import json
 import logging
-import os
 import secrets
-import sqlite3
-import stat
 import threading
 import time
 import uuid
 
 from app.services.commercial_schema import migrate_delivery, migrate_leads
 from app.services.estimate_inputs import canonical_json, digest
+from app.services.private_sqlite import private_sqlite
 
 
 logger = logging.getLogger(__name__)
@@ -34,47 +32,7 @@ class EstimateStore:
 
     @contextmanager
     def connect(self):
-        """Anchor SQLite to a private, no-symlink directory, including parents."""
-        path = self.settings.storage_dir
-        if path is None or not path.is_absolute():
-            raise ValueError("Private storage is not configured.")
-        directory = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
-        connection = None
-        try:
-            for index, part in enumerate(path.parts[1:]):
-                if part in {".", ".."}:
-                    raise ValueError("Invalid storage directory.")
-                if index == len(path.parts) - 2:
-                    try:
-                        os.mkdir(part, mode=0o700, dir_fd=directory)
-                    except FileExistsError:
-                        pass
-                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
-                os.close(directory)
-                directory = child
-            info = os.fstat(directory)
-            if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
-                raise ValueError("Storage directory must be private and application-owned.")
-            for suffix in ("", "-journal", "-wal", "-shm"):
-                name = "estimates.sqlite3" + suffix
-                try:
-                    info = os.stat(name, dir_fd=directory, follow_symlinks=False)
-                except FileNotFoundError:
-                    if suffix:
-                        continue
-                    try:
-                        descriptor = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                                             0o600, dir_fd=directory)
-                    except FileExistsError:
-                        pass  # Another initializer won; validate its entry below.
-                    else:
-                        os.close(descriptor)
-                    info = os.stat(name, dir_fd=directory, follow_symlinks=False)
-                if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                        or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077):
-                    raise ValueError("Storage files must be private regular files.")
-            connection = sqlite3.connect(f"/proc/self/fd/{directory}/estimates.sqlite3",
-                                         timeout=0.1, isolation_level=None)
+        with private_sqlite(self.settings.storage_dir, "estimates.sqlite3") as connection:
             if connection.execute("PRAGMA user_version").fetchone()[0] not in {0, 1, 2, SCHEMA_VERSION}:
                 raise ValueError("Unsupported commercial schema version.")
             connection.execute("PRAGMA foreign_keys=ON")
@@ -117,10 +75,6 @@ class EstimateStore:
                 connection.rollback()
                 raise
             yield connection
-        finally:
-            if connection is not None:
-                connection.close()
-            os.close(directory)
 
     def _expire(self, connection, now):
         batch = self.settings.cleanup_batch_size
@@ -163,7 +117,7 @@ class EstimateStore:
                 connection.rollback()
                 raise
 
-    def save(self, result, contents, inputs, now=None):
+    def save(self, result, contents, inputs, now=None, *, campaign=None):
         from app.api_models import SuccessfulEstimate
 
         now = int(time.time()) if now is None else now
@@ -177,6 +131,8 @@ class EstimateStore:
             "currency": inputs.commercial.currency,
             "provenance": inputs.provenance(),
         }
+        if campaign:
+            payload["preview_campaign"] = campaign
         encoded = canonical_json(payload)
         if len(encoded.encode()) > MAX_PAYLOAD_BYTES:
             raise ValueError("Snapshot exceeds its payload budget.")

@@ -15,8 +15,11 @@ and a small `my_3d_quote` module in later milestones. n8n is optional.
 MM-010B.1 implemented configuration and local snapshots. MM-010B.2 adds optional
 local preview forms, contacts and durable held events. The MM-010C.1 CRM addon
 is a separate destination. The [private Odoo worker](COMMERCIAL_DELIVERY.md)
-delivers from the source outbox only when explicitly enabled. Email sending,
-analytics, public snapshot retrieval and administrator editing remain pending.
+delivers from the source outbox only when explicitly enabled.
+[Transactional email](TRANSACTIONAL_EMAIL.md) is deployed privately with
+sending disabled. Public snapshot retrieval and administrator editing remain
+pending. See [Commercial analytics](COMMERCIAL_ANALYTICS.md) for the synthetic
+measurement preview.
 
 All switches are strict true/false environment settings, loaded once at startup:
 
@@ -24,9 +27,9 @@ All switches are strict true/false environment settings, loaded once at startup:
 | --- | --- | --- |
 | `COMMERCIAL_LEAD_CAPTURE_ENABLED` | `false` | Save successful estimate metadata, never model files |
 | `COMMERCIAL_ODOO_ENABLED` | `false` | Enables delivery in the separate worker when provisioned privately |
-| `COMMERCIAL_EMAIL_ENABLED` | `false` | Reserved intent; no sending |
-| `COMMERCIAL_ANALYTICS_ENABLED` | `false` | Reserved intent; no provider or tracking |
-| `COMMERCIAL_CAMPAIGN_ATTRIBUTION_ENABLED` | `false` | Reserved intent; no collection |
+| `COMMERCIAL_EMAIL_ENABLED` | `false` | Transactional email delivery in the private worker when separately authorized |
+| `COMMERCIAL_ANALYTICS_ENABLED` | `false` | Opt-in first-party counts in the synthetic development preview |
+| `COMMERCIAL_CAMPAIGN_ATTRIBUTION_ENABLED` | `false` | Independent opt-in using a bounded campaign catalog in development |
 
 `GET /commercial/options` (through Nginx: `/api/commercial/options`) exposes only
 `email_estimate`, `manufacturing_quote`, `analytics`, `campaign_attribution`, all

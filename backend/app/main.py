@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.api_config import load_api_settings
 from app.api_errors import PublicErrorMiddleware, http_error, response_error, validation_error
@@ -36,6 +37,8 @@ from app.services.machine_selector import select_machine
 from app.services.pricing import calculate_pricing, load_pricing_config
 from app.services.commercial_config import get_commercial_config
 from app.services.commercial_features import load_commercial_features
+from app.services import commercial_analytics
+from app.services.campaign_attribution import campaign_from_headers
 from app.services.estimate_inputs import APP_VERSION, EstimateInputs, current_inputs
 from app.services.estimate_store import EstimateStore, snapshot_cleanup_lifecycle, unavailable
 from app.services.lead_requests import public_options, preview_enabled, parse_lead, create_lead
@@ -107,7 +110,8 @@ app.add_middleware(
     allow_origins=list(api_settings.cors_origins),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Accept", "Authorization", "Idempotency-Key"],
+    allow_headers=["Content-Type", "Accept", "Authorization", "Idempotency-Key",
+                   "X-Quote-Measurement", "X-Quote-Campaign"],
 )
 
 
@@ -134,6 +138,28 @@ def commercial_options(response: Response):
     return public_options(commercial_features)
 
 
+async def measure(request, events, channel, campaign=None):
+    operation = commercial_analytics.opted_in_operation(commercial_features, request.headers)
+    if operation is not None:
+        await run_in_threadpool(commercial_analytics.record, commercial_features, events,
+                                f"{channel}:{operation}", campaign)
+
+
+@app.post("/commercial/analytics/{event}", status_code=204, response_class=Response)
+async def browser_metric(event: str, request: Request):
+    if (event not in commercial_analytics.BROWSER_EVENTS
+            or commercial_analytics.opted_in_operation(commercial_features, request.headers) is None):
+        raise HTTPException(404, "Commercial analytics preview is not available.")
+    if (request.query_params or request.headers.getlist("transfer-encoding")
+            or request.headers.getlist("content-length") not in ([], ["0"])):
+        raise HTTPException(400, "Invalid analytics event.")
+    async for chunk in request.stream():
+        if chunk:
+            raise HTTPException(400, "Invalid analytics event.")
+    await measure(request, (event,), "browser", campaign_from_headers(commercial_features, request.headers))
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
 def commercial_headers(request):
     if not preview_enabled(commercial_features):
         raise HTTPException(404, "Commercial requests are not available.")
@@ -148,9 +174,11 @@ def commercial_headers(request):
     return authorizations[0][7:], keys[0]
 
 
-def store_lead(*args):
+def store_lead(request, *args):
+    operation = commercial_analytics.opted_in_operation(commercial_features, request.headers)
+    campaign = campaign_from_headers(commercial_features, request.headers)
     try:
-        return create_lead(*args)
+        return create_lead(*args, measure=operation is not None, campaign=campaign)
     except HTTPException:
         raise
     except Exception:
@@ -165,7 +193,7 @@ async def email_estimate_request(request: Request, response: Response):
         raise HTTPException(415, "A JSON request is required.")
     data = parse_lead(await request.body(), "email_estimate")
     response.headers["Cache-Control"] = "no-store"
-    return await run_processing(request, store_lead, commercial_features, "email_estimate", data, token, key)
+    return await run_processing(request, store_lead, request, commercial_features, "email_estimate", data, token, key)
 
 
 @app.post("/commercial/requests/manufacturing-quote", response_model=LeadReceipt, status_code=202)
@@ -180,7 +208,7 @@ async def manufacturing_request(request: Request, response: Response):
         data = parse_lead(metadata, "manufacturing_quote")
         _, contents = await validate_stl_upload(file)
         response.headers["Cache-Control"] = "no-store"
-        return await run_processing(request, store_lead, commercial_features, "manufacturing_quote", data, token, key, contents)
+        return await run_processing(request, store_lead, request, commercial_features, "manufacturing_quote", data, token, key, contents)
 
 @app.get("/options", response_model=OptionsResponse)
 def get_options():
@@ -304,9 +332,11 @@ async def analyze_model(
     """Analyze orientation and machine compatibility without slicing or pricing."""
     validate_rotations(rotation_x, rotation_y, rotation_z)
     filename, contents = await validate_stl_upload(file)
-    return await run_processing(
+    result = await run_processing(
         request, _analyze_model, filename, contents, rotation_x, rotation_y, rotation_z
     )
+    await measure(request, ("analysis_completed",), "analyze", campaign_from_headers(commercial_features, request.headers))
+    return result
 
 
 def _analyze_model(filename, contents, rotation_x, rotation_y, rotation_z):
@@ -395,19 +425,26 @@ async def estimate_model(
     rotation_y: float = 0,
     rotation_z: float = 0,
 ):
-    validate_quantity(quantity)
-    validate_rotations(rotation_x, rotation_y, rotation_z)
-    filename, contents = await validate_stl_upload(file)
-    result = await run_processing(
-        request, _estimate_model, filename, contents, quantity, material, quality,
-        rotation_x, rotation_y, rotation_z,
-    )
+    campaign = campaign_from_headers(commercial_features, request.headers)
+    try:
+        validate_quantity(quantity)
+        validate_rotations(rotation_x, rotation_y, rotation_z)
+        filename, contents = await validate_stl_upload(file)
+        args = (filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z)
+        if campaign:
+            args += (campaign,)
+        result = await run_processing(request, _estimate_model, *args)
+    except Exception:
+        await measure(request, ("estimate_requested", "estimate_failed"), "estimate", campaign)
+        raise
+    outcome = "estimate_succeeded" if result["status"] == "estimated" else "estimate_manual_review"
+    await measure(request, ("estimate_requested", outcome), "estimate", campaign)
     # This response may contain a bearer token. Do not cache it at any proxy/browser.
     response.headers["Cache-Control"] = "no-store"
     return result
 
 
-def _estimate_model(filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z):
+def _estimate_model(filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z, campaign=None):
     inputs = None
     if commercial_features.lead_capture:
         try:
@@ -419,7 +456,8 @@ def _estimate_model(filename, contents, quantity, material, quality, rotation_x,
         result = _calculate_estimate(filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z)
         if inputs is not None and result["status"] == "estimated":
             try:
-                result["commercial"] = EstimateStore(commercial_features).save(result, contents, inputs)
+                store = EstimateStore(commercial_features)
+                result["commercial"] = store.save(result, contents, inputs, campaign=campaign)
             except Exception:
                 unavailable()
         return result

@@ -48,10 +48,11 @@ additional_requirements. Account/billing/tax fields are not accepted.
 Names are limited to 120 characters, email to 254 (practical ASCII mailbox syntax,
 not verification of ownership), company to 160, phone to 40 and requirements to
 2000. JSON duplicate keys, invalid types, unsupported fields and control characters
-in contact text are rejected. Optional UTM source/medium/campaign/term/content
-fields are each limited to 128 characters and require the separate attribution
-switch. They are unverified attribution, not trusted identity. The frontend does
-not collect campaign parameters or call analytics providers in this milestone.
+in contact text are rejected. Optional legacy UTM input is bounded and validated separately.
+MM-010E attaches only an approved campaign matched to the authorized estimate and
+the opted-in request. The client cannot set a durable attribution through the
+contact body. See [Commercial analytics](COMMERCIAL_ANALYTICS.md) for collection
+and consent.
 
 STL validation reuses the bounded upload validator. Manufacturing checks the
 original size and SHA-256 against the authorized snapshot, before accepting it.
