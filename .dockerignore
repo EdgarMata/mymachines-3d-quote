@@ -54,6 +54,7 @@ frontend/src/**
 !frontend/src/*.css
 !frontend/src/admin/
 frontend/src/admin/**
+!frontend/src/admin/*.ts
 !frontend/src/admin/*.tsx
 !frontend/src/admin/*.css
 !frontend/src/components/

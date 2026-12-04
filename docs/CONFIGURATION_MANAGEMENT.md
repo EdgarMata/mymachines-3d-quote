@@ -156,10 +156,11 @@ state after a limit response before deciding whether to repeat a mutation.
 | Method and suffix | Operation |
 | --- | --- |
 | GET root and `/active` | Active revision and draft, or active metadata only |
+| GET root with `?editor=true` | Also return the active configuration and bounded installed filament profile choices |
 | GET `/compare?draft=…` | Compare a saved draft token with its active baseline |
 | GET `/history` | Revision and audit history with separate bounded offsets and page size |
 | GET `/export?revision=…` | Export a selected revision or the active revision when omitted |
-| POST `/draft`, PUT `/draft` | Create from `active_id`, or update with the current `token` |
+| POST `/draft`, PUT `/draft` | Create from `active_id` or update with the current `token`. `structured: true` checks the complete candidate before saving |
 | POST `/validate`, `/activate`, `/discard` | Act on a saved draft `token` |
 | POST `/import` | Create a draft from a versioned `document` and `active_id` |
 | POST `/rollback` | Restore `revision_id` with expected `active_id` |
@@ -175,22 +176,71 @@ commercial and analytics backups. An installation restore must verify that
 the active revision and approved profile fingerprints match before reopening
 ingress.
 
-## Reuse in MM-011C
+## Structured editing
 
-The Machines, Materials and Pricing forms can use the existing administration
-layout in `Admin.tsx` and the draft state, request helper and conflict handling
-in `ConfigurationHistory.tsx`. Machines edit `catalogue.machines` and
-`machine_order`; materials edit `catalogue.materials` and their pricing
-records; pricing edits the `pricing` section. Related catalogue and pricing
-changes should be submitted as one complete draft.
+Machines, Materials and Pricing work on the same draft document and token.
+Without a draft the pages display the active configuration. **Save to draft**
+preserves the other sections and checks the whole candidate and its installed
+profiles before updating the saved draft. A failed check preserves the previous
+saved draft. The explicit validation step records the profile fingerprints and
+issues a new token. Configuration History compares the draft with the active
+revision and owns activation and rollback. A stale token returns HTTP 409.
+The form keeps the local edits visible while the operator decides whether to
+reload and reapply them. The forms preserve the existing configuration kind
+and display demonstration status prominently.
 
-Reuse `Configuration`, `Catalogue`, `Machine`, `Material` and
-`CommercialConfig` as the authoritative models. Read the shared `DraftInfo`
-from `GET /configuration`, then send the complete configuration and current
-optimistic token to `PUT /configuration/draft`. Reload on HTTP 409. All forms
-share the existing comparison, validation and activation endpoints and
-revision store.
+### Machines and operating costs
 
-MM-011D owns versioned profile bundles. MM-011E will add typed integration and
+Machines have a stable ID, display label, public pricing name, build volume and
+nozzle diameter in millimetres. The selected default has first preference when
+eligible and the priority controls order the other candidates. Operational
+availability is independent of profile readiness and quotation permission.
+A machine is eligible for automatic quotes when it is operational, profile
+ready and permitted to quote. Validation checks the approved printer envelope,
+nozzle and the material and quality compatibility of ready machines.
+
+A new machine can be saved offline without a profile. Duplication copies
+technical inputs and costs and starts offline with readiness and quoting off.
+Printer profile selection is limited to references in the active configuration
+or draft. Keep retired machine records and disable them if needed.
+
+Machine costs use EUR for purchase and residual values, hours for lifetime,
+EUR/h for maintenance, watts in the form for average operating power,
+and minutes for setup per job and post-processing per piece. The document
+stores average power in kilowatts. The display calculates these indicators
+locally from the edited values and shared draft rates.
+
+| Indicator | Calculation |
+| --- | --- |
+| Depreciation per hour | max(purchase cost − residual value, 0) ÷ lifetime hours |
+| Maintenance per hour | Entered maintenance rate |
+| Electricity per hour | Average power in kW × electricity rate in EUR/kWh |
+| Machine operating cost per hour | Depreciation + maintenance + electricity |
+| Setup labour per job | Setup minutes ÷ 60 × labour rate |
+| Post-processing labour per piece | Post-processing minutes ÷ 60 × labour rate |
+
+The hourly machine total excludes materials, labour, failure allowance,
+margin and the minimum order. Values are rounded for display only.
+
+### Materials and global rates
+
+Materials have a stable profile-matched ID, customer-facing label, EUR/kg
+purchase cost, filament profile and a selection of existing printing qualities.
+The default quality must stay supported by the default material. Addition
+and duplication require an installed filament profile for an unused ID.
+Profile choices show approved-directory basenames and material IDs, subject
+to a bounded scan. Saving verifies profile contents and compatibility with
+ready printers. Density and physical properties stay in the technical profiles.
+
+Pricing uses EUR only. It sets electricity (EUR/kWh), labour (EUR/h),
+failure and margin (percentages from 0 to less than 100) and minimum order (EUR).
+The pricing engine divides materials and machine operating costs by
+`1 − failure rate`, then adds setup and post-processing labour once.
+It divides expected cost by `1 − target margin` to obtain the selling
+price before applying the minimum order. A target margin is a share of the
+selling price. A markup is a share of cost.
+
+MM-011D owns versioned profile bundles, new printer profile references and
+managed profile installation. MM-011E will add typed integration and
 analytics settings. MM-011F will extend storage, security and audit operation.
 The existing release gates remain in the [roadmap](ROADMAP.md).

@@ -3,7 +3,9 @@
 import json
 import math
 import os
+import re
 import stat
+from itertools import islice
 from typing import Annotated
 
 from pydantic import Field, StringConstraints
@@ -16,8 +18,10 @@ MAX_DOCUMENT_BYTES = 64 * 1024
 MAX_PROFILE_BYTES = 256 * 1024
 MAX_BUNDLE_BYTES = 2 * 1024 * 1024
 MachineKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,47}$")]
-MaterialKey = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]{0,47}$")]
-ProfileName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.json$")]
+MATERIAL_KEY_PATTERN = r"^[A-Z][A-Z0-9_]{0,47}$"
+PROFILE_NAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.json$"
+MaterialKey = Annotated[str, StringConstraints(pattern=MATERIAL_KEY_PATTERN)]
+ProfileName = Annotated[str, StringConstraints(pattern=PROFILE_NAME_PATTERN)]
 Label = Annotated[str, StringConstraints(min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")]
 ProfileKey = Annotated[str, StringConstraints(pattern=r"^(printers|processes|filaments)/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.json$")]
 ProfileHash = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
@@ -91,6 +95,11 @@ class ConfigurationExport(SettingsModel):
     profile_hashes: dict[ProfileKey, ProfileHash] = Field(max_length=96)
 
 
+class FilamentProfile(SettingsModel):
+    name: ProfileName
+    material_id: MaterialKey
+
+
 def strict_json(data):
     def unique(pairs):
         values = dict(pairs)
@@ -125,6 +134,45 @@ def profile_bytes(category, name, root):
             os.close(directory)
     finally:
         os.close(base)
+
+
+def available_filament_profiles(root):
+    """Offer bounded, read-only choices from the installed profile directory."""
+    root = root if root is not None else PROJECT_ROOT / "profiles"
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        base = os.open(root, flags)
+        try:
+            directory = os.open("filaments", flags, dir_fd=base)
+            try:
+                with os.scandir(directory) as entries:
+                    names = {entry.name for entry in islice(entries, 128)
+                             if re.fullmatch(PROFILE_NAME_PATTERN, entry.name) and entry.is_file(follow_symlinks=False)}
+            finally:
+                os.close(directory)
+        finally:
+            os.close(base)
+    except OSError:
+        return []
+
+    choices = []
+    remaining = MAX_BUNDLE_BYTES
+    for name in sorted(names):
+        if remaining < MAX_PROFILE_BYTES or len(choices) >= 64:
+            break
+        try:
+            data = profile_bytes("filaments", name, root)
+            remaining -= len(data)
+            profile = strict_json(data)
+        except (OSError, ValueError, RecursionError):
+            continue
+        if not isinstance(profile, dict) or profile.get("type") != "filament":
+            continue
+        materials = profile.get("filament_type")
+        if (isinstance(materials, list) and len(materials) == 1 and isinstance(materials[0], str)
+                and re.fullmatch(MATERIAL_KEY_PATTERN, materials[0])):
+            choices.append(FilamentProfile(name=name, material_id=materials[0]))
+    return choices
 
 
 def validate_configuration(config, *, production=False, expected=None, root=None):

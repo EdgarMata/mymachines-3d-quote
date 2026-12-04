@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import AppearanceSelector from "../components/AppearanceSelector";
-import ConfigurationHistory, { type ConfigurationRevision } from "./ConfigurationHistory";
+import ConfigurationHistory from "./ConfigurationHistory";
+import ConfigurationSettings, { type SettingsSection } from "./ConfigurationSettings";
+import type { ConfigurationRevision } from "./configuration";
 import "./admin.css";
 
 const sections = [
@@ -17,6 +19,11 @@ const sections = [
 ];
 
 const summaries = ["Successful estimates", "Commercial requests", "CRM leads", "CRM opportunities"];
+const settingsSections: Record<string, SettingsSection> = {
+  "/admin/machines": "machines",
+  "/admin/materials": "materials",
+  "/admin/pricing": "pricing",
+};
 
 type DashboardData = {
   quote_api: "responding";
@@ -113,7 +120,18 @@ export default function Admin() {
   const [revision, setRevision] = useState<ConfigurationRevision | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [unsafeToLeave, setUnsafeToLeave] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!unsafeToLeave) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsafeToLeave]);
 
   useEffect(() => {
     document.title = "MyMachines | Administration";
@@ -194,6 +212,7 @@ export default function Admin() {
 
   async function signOut() {
     if (!csrf || busy) return;
+    if (unsafeToLeave && !window.confirm("Sign out and discard your unsaved configuration edits?")) return;
     setBusy(true);
     setFeedback("");
     try {
@@ -249,7 +268,10 @@ export default function Admin() {
             {section && <p className="admin-description">{section.purpose}</p>}
             {feedback && <p className="admin-error" role="alert">{feedback}</p>}
             {section?.path === "/admin" ? <Dashboard dashboard={dashboard} revision={revision} />
-              : section?.path === "/admin/configuration-history" && csrf ? <ConfigurationHistory csrf={csrf} /> : (
+              : path === "/admin/configuration-history" && csrf
+                ? <ConfigurationHistory csrf={csrf} onUnsafeToLeave={setUnsafeToLeave} />
+              : settingsSections[path] && csrf
+                ? <ConfigurationSettings section={settingsSections[path]} csrf={csrf} onUnsafeToLeave={setUnsafeToLeave} /> : (
               <section className="admin-card">
                 <h2>{section ? "Planned functionality" : "Unknown administration section"}</h2>
                 {section

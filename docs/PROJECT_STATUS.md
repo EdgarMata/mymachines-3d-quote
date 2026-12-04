@@ -1,5 +1,38 @@
 # Project status — 2026-12-04
 
+## MM-011C — structured Machines, Materials and Pricing administration
+
+- The three operator pages edit one shared draft. Structured saves check
+  the complete candidate and its approved profiles before changing the
+  draft. Explicit validation records the verified fingerprints. Activation
+  and rollback remain in Configuration History.
+- Machines include stable IDs, dimensions, nozzle, default and priority
+  controls, separate availability and profile flags, costs and live cost
+  indicators. Materials use matching installed filament profiles and
+  catalogue qualities. Pricing edits the existing EUR inputs and
+  distinguishes the failure adjustment, target margin and minimum order.
+- The configuration and commercial SQLite schemas remain at versions 1
+  and 3. Development checks used synthetic data. The management and
+  administration suites passed 24 tests on a named Docker volume, and
+  the frontend passed 21 tests.
+- Both Docker images built locally. The complete configuration-isolation,
+  HTTP contracts and price rollback check passed with all 11 Nginx tests.
+  The pinned OrcaSlicer image reproduced the synthetic EUR 10.00,
+  EUR 27.25 and EUR 10.00 pricing sequence.
+- Chromium exercised priority changes, machine duplication, material
+  addition, invalid input, navigation protection, a two-session draft
+  conflict, repair of invalid draft references and explicit activation.
+  Seven Light, Dark and mobile screenshots use synthetic data and are
+  kept outside Git.
+- Final review made the Pricing validation summary follow the current
+  field values and guarded pending rollback confirmations against newer
+  unsaved local edits. All 22 frontend tests passed, including the
+  summary regression. Chromium confirmed both corrections, and the
+  rebuilt frontend passed the Nginx bundle and deep-link smoke test.
+- Production qualification and public release gates remain pending.
+  Approved profile installation and immutable profile bundles are part
+  of MM-011D. [Configuration management](CONFIGURATION_MANAGEMENT.md)
+
 ## MM-011B — versioned configuration management
 
 - Implemented explicit JSON bootstrap, an optional private revision store,
@@ -27,8 +60,8 @@
   named Docker volume, including the replacement regression and real
   OrcaSlicer activation and rollback. The Docker context check admitted the
   required build inputs and excluded all 28 private canaries.
-- Production qualification remains pending. MM-011C can build dedicated
-  forms on the draft API. MM-011D owns immutable profile bundle management.
+- Production qualification remains pending. MM-011C uses the same draft
+  API for structured forms. MM-011D owns immutable profile bundle management.
   Existing public release, dependency security and SQLite contention gates
   remain in force. [Configuration management](CONFIGURATION_MANAGEMENT.md)
 

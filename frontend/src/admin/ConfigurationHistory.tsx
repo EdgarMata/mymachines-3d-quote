@@ -1,32 +1,13 @@
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 
-const endpoint = "/api/admin/configuration";
+import {
+  type Comparison, type ConfigurationRevision, type ConfigurationState, type Draft,
+  ConfigurationError, configurationRequest as call,
+} from "./configuration";
+
 const pageSize = 20;
 const fileLimit = 96 * 1024;
 
-export type ConfigurationRevision = {
-  id: string;
-  digest: string;
-  description: string;
-  created_at: number;
-  activated_at: number;
-  actor: string;
-  source_revision: string | null;
-  rollback_of: string | null;
-};
-
-type Draft = {
-  id: string;
-  token: string;
-  source_revision: string;
-  description: string;
-  created_at: number;
-  validated: boolean;
-  configuration: object;
-};
-
-type ConfigurationState = { active: ConfigurationRevision; draft: Draft | null };
-type Comparison = { changes: { path: string; active: unknown; draft: unknown }[]; truncated: boolean };
 type Audit = { id: number; action: string; actor: string; at: number; revision_id: string | null; draft_id: string | null };
 type History = {
   revisions: ConfigurationRevision[];
@@ -34,29 +15,6 @@ type History = {
   next_offset: number | null;
   next_audit_offset: number | null;
 };
-
-class ConfigurationError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-async function call<T>(path: string, csrf?: string, payload?: object | string, method = "POST", signal?: AbortSignal): Promise<T> {
-  const response = await fetch(endpoint + path, payload === undefined ? { signal } : {
-    method,
-    headers: { "Content-Type": "application/json", "X-Admin-CSRF": csrf ?? "" },
-    body: typeof payload === "string" ? payload : JSON.stringify(payload),
-    signal,
-  });
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new ConfigurationError(response.status,
-      typeof data?.detail === "string" ? data.detail : "Configuration request failed.");
-  }
-  return response.status === 204 ? undefined as T : response.json();
-}
 
 function date(timestamp: number) {
   return new Date(timestamp * 1000).toLocaleString();
@@ -66,10 +24,11 @@ function show(value: unknown) {
   return JSON.stringify(value);
 }
 
-function RevisionTable({ revisions, select, download, activeId, busy }: {
+function RevisionTable({ revisions, select, download, activeId, busy, dirty }: {
   revisions: ConfigurationRevision[];
   activeId: string;
   busy: boolean;
+  dirty: boolean;
   select: (revision: ConfigurationRevision) => void;
   download: (revision: ConfigurationRevision) => void;
 }) {
@@ -92,7 +51,7 @@ function RevisionTable({ revisions, select, download, activeId, busy }: {
               <td>
                 <div className="configuration-actions">
                   <button type="button" disabled={busy} onClick={() => download(revision)}>Export</button>
-                  {revision.id !== activeId && <button type="button" disabled={busy}
+                  {revision.id !== activeId && <button type="button" disabled={busy || dirty}
                     onClick={() => select(revision)}>Restore</button>}
                 </div>
               </td>
@@ -104,7 +63,10 @@ function RevisionTable({ revisions, select, download, activeId, busy }: {
   );
 }
 
-export default function ConfigurationHistory({ csrf }: { csrf: string }) {
+export default function ConfigurationHistory({ csrf, onUnsafeToLeave }: {
+  csrf: string;
+  onUnsafeToLeave: (value: boolean) => void;
+}) {
   const [state, setState] = useState<ConfigurationState | null>(null);
   const [history, setHistory] = useState<History | null>(null);
   const [editor, setEditor] = useState("");
@@ -118,7 +80,15 @@ export default function ConfigurationHistory({ csrf }: { csrf: string }) {
   const [conflict, setConflict] = useState(false);
   const [offsets, setOffsets] = useState({ revisions: 0, audit: 0 });
   const draft = state?.draft;
+  const dirty = Boolean(draft && (description !== draft.description || editor !== JSON.stringify(draft.configuration, null, 2)));
+  const stale = Boolean(draft && draft.source_revision !== state?.active.id);
+  const confirmationBlocked = busy || conflict || (dirty && confirmation !== "discard") || (stale && confirmation === "activate");
   const confirmationPanel = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    onUnsafeToLeave(dirty);
+    return () => onUnsafeToLeave(false);
+  }, [dirty, onUnsafeToLeave]);
 
   useEffect(() => {
     if (confirmation) {
@@ -159,7 +129,7 @@ export default function ConfigurationHistory({ csrf }: { csrf: string }) {
 
   function fail(reason: unknown) {
     setError(reason instanceof Error ? reason.message : "Configuration request failed.");
-    setConflict(reason instanceof ConfigurationError && reason.status === 409);
+    if (reason instanceof ConfigurationError && reason.status === 409) setConflict(true);
   }
 
   async function action(operation: () => Promise<void>, success = "") {
@@ -238,10 +208,13 @@ export default function ConfigurationHistory({ csrf }: { csrf: string }) {
       Retry</button></div>
   </section>;
 
-  const dirty = Boolean(draft && (description !== draft.description || editor !== JSON.stringify(draft.configuration, null, 2)));
-  const stale = Boolean(draft && draft.source_revision !== state.active.id);
+  function reload() {
+    if (dirty && !window.confirm("Discard your unsaved edits and load the latest shared draft?")) return;
+    void action(() => load());
+  }
 
   function confirm() {
+    if (confirmationBlocked) return;
     if (confirmation === "activate" && draft) {
       void action(async () => {
         await call("/activate", csrf, { token: draft.token });
@@ -266,7 +239,7 @@ export default function ConfigurationHistory({ csrf }: { csrf: string }) {
       {error && <p className="admin-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {conflict && <div className="configuration-actions"><button type="button" disabled={busy}
-        onClick={() => void action(() => load())}>Reload current revision and draft</button></div>}
+        onClick={reload}>Reload current revision and draft</button></div>}
       <section className="admin-card">
         <h2>Active revision</h2>
         <p>{state.active.description || "Configuration revision"} · {date(state.active.activated_at)}</p>
@@ -281,27 +254,30 @@ export default function ConfigurationHistory({ csrf }: { csrf: string }) {
         {draft ? (
           <>
             <p>{stale ? "This draft is based on a previous active revision. Discard it to start again."
-              : dirty ? "Unsaved changes." : draft.validated ? "Validated and ready for activation."
+              : dirty ? "Unsaved local edits." : draft.validated ? "Validated · pending activation."
               : "Saved. Validation is required before activation."}</p>
             <div className="configuration-editor">
               <label htmlFor="configuration-description">Revision description</label>
-              <input id="configuration-description" value={description} maxLength={240} disabled={stale || busy}
+              <input id="configuration-description" value={description} maxLength={240} disabled={stale || busy || conflict}
                 onChange={event => setDescription(event.currentTarget.value)} />
-              <label htmlFor="configuration-json">Configuration JSON</label>
-              <textarea id="configuration-json" spellCheck={false} value={editor} maxLength={fileLimit} rows={13}
-                disabled={stale || busy} onChange={event => setEditor(event.currentTarget.value)} />
+              <details className="settings-advanced">
+                <summary>Advanced JSON editor</summary>
+                <label htmlFor="configuration-json">Configuration JSON</label>
+                <textarea id="configuration-json" spellCheck={false} value={editor} maxLength={fileLimit} rows={13}
+                  disabled={stale || busy || conflict} onChange={event => setEditor(event.currentTarget.value)} />
+              </details>
             </div>
             <div className="configuration-actions">
-              <button type="button" disabled={busy || stale || !dirty} onClick={() => void action(save, "Draft saved.")}>Save draft</button>
-              <button type="button" disabled={busy || dirty || stale} onClick={() => void action(async () => {
+              <button type="button" disabled={busy || stale || conflict || !dirty} onClick={() => void action(save, "Draft saved.")}>Save draft</button>
+              <button type="button" disabled={busy || dirty || stale || conflict} onClick={() => void action(async () => {
                 updateDraft(await call<Draft>("/validate", csrf, { token: draft.token }));
               }, "The entire configuration and its profiles passed validation.")}>Validate</button>
-              <button type="button" disabled={busy || dirty || stale} onClick={() => void action(async () => {
+              <button type="button" disabled={busy || dirty || stale || conflict} onClick={() => void action(async () => {
                 setComparison(await call<Comparison>(`/compare?draft=${encodeURIComponent(draft.token)}`));
               })}>Compare with active</button>
-              <button type="button" disabled={busy || dirty || stale || !draft.validated}
+              <button type="button" disabled={busy || dirty || stale || conflict || !draft.validated}
                 onClick={() => setConfirmation("activate")}>Activate…</button>
-              <button type="button" disabled={busy} onClick={() => setConfirmation("discard")}>Discard…</button>
+              <button type="button" disabled={busy || conflict} onClick={() => setConfirmation("discard")}>Discard…</button>
             </div>
           </>
         ) : (
@@ -316,7 +292,7 @@ export default function ConfigurationHistory({ csrf }: { csrf: string }) {
             </div>
           </>
         )}
-        {comparison && !dirty && (
+        {comparison && !dirty && !conflict && (
           <section aria-label="Revision comparison" className="configuration-comparison">
             <h3>Changes from active revision</h3>
             {comparison.changes.length ? (
@@ -339,10 +315,10 @@ export default function ConfigurationHistory({ csrf }: { csrf: string }) {
           <h2 id="configuration-confirm">{confirmation === "activate" ? "Activate validated draft?"
             : confirmation === "discard" ? "Discard this draft?" : "Restore historical revision?"}</h2>
           <p>{confirmation === "activate" ? "New estimates will use this revision. Estimates in progress keep their current inputs."
-            : confirmation === "discard" ? "This removes the draft and keeps the activation history."
+            : confirmation === "discard" ? "This removes the saved draft and any unsaved edits. The activation history is retained."
             : `Restore ${confirmation.description || confirmation.id.slice(0, 12)} as a new revision.`}</p>
           <div className="configuration-actions">
-            <button type="button" disabled={busy || (confirmation === "activate" && (dirty || stale))} onClick={confirm}>Confirm</button>
+            <button type="button" disabled={confirmationBlocked} onClick={confirm}>Confirm</button>
             <button type="button" disabled={busy} onClick={() => setConfirmation(null)}>Cancel</button>
           </div>
         </section>
@@ -352,7 +328,8 @@ export default function ConfigurationHistory({ csrf }: { csrf: string }) {
         <>
           <section className="admin-card">
             <h2>Revision history</h2>
-            <RevisionTable revisions={history.revisions} activeId={state.active.id} busy={busy} select={setConfirmation} download={download} />
+            <RevisionTable revisions={history.revisions} activeId={state.active.id} busy={busy} dirty={dirty || conflict}
+              select={setConfirmation} download={download} />
             <div className="configuration-actions">
               {offsets.revisions > 0 && <button type="button" disabled={busy} onClick={() => paginate(offsets.revisions - pageSize, offsets.audit)}>Previous revisions</button>}
               {history.next_offset !== null && <button type="button" disabled={busy} onClick={() => paginate(history.next_offset!, offsets.audit)}>Next revisions</button>}

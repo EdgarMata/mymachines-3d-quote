@@ -46,8 +46,7 @@ entry points separately. Both areas use the same origin and the existing
 The dashboard reports whether the quotation API responded and the effective
 availability of commercial form and measurement previews. Estimate counts, CRM
 counts and worker health display unavailable states pending their respective
-backend contracts. Each later section describes
-its purpose. Private reporting will use the
+backend contracts. Later sections describe their purpose. Private reporting will use the
 [version 1 analytics report contract](COMMERCIAL_ANALYTICS.md#private-reporting).
 
 ## Operator provisioning
@@ -153,17 +152,25 @@ remain future security work.
 ## Configuration architecture and remaining stages
 
 The administrative credential database is separate from application
-configuration. Configuration History provides an authenticated JSON draft
-editor, validation, comparison, activation, rollback, import and export.
-The dashboard shows active revision metadata when management is enabled.
+configuration. With management enabled, Machines, Materials and Pricing show
+the current active configuration or the shared draft. Create a draft to edit,
+then select **Save to draft** on each changed page. **Validate configuration**
+checks the entire shared draft. Open **Configuration History** to compare with
+the active revision and explicitly activate. History also provides rollback,
+import, export and an advanced JSON editor.
+
+Unsaved edits stay in the current form. Switching records, leaving the page,
+signing out or reloading a conflicting draft prompts before discarding them.
+After a conflict, keep or note any local edits, reload the shared draft and
+reapply the intended changes. The dashboard shows the active revision.
 Pricing and technical settings share a coherent revision. See
 [Configuration management](CONFIGURATION_MANAGEMENT.md) for private bootstrap,
-storage, provenance and API behavior.
+storage, supported fields, cost indicators and API behavior.
 
 | Stage | Scope |
 | --- | --- |
 | MM-011B | Immutable configuration revisions and atomic activation |
-| MM-011C | Machines, Materials and Pricing |
+| MM-011C | Structured Machines, Materials and Pricing editors |
 | MM-011D | Print Profiles |
 | MM-011E | Integrations, analytics and approved campaign settings |
 | MM-011F | Storage, Security and Audit |

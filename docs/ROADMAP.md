@@ -64,11 +64,19 @@ estimates alongside MyMachines lead generation.
 - **MM-011B:** Immutable coherent revisions, private storage, atomic activation
   and persistent configuration audit history. See
   [Configuration management](CONFIGURATION_MANAGEMENT.md).
-- **MM-011C:** Machines, Materials and Pricing.
-- **MM-011D:** Print Profiles.
+- **MM-011C:** Structured Machines, Materials and Pricing editors with shared
+  draft validation and activation through Configuration History.
+- **MM-011D:** Print Profiles, including approved installation, compatibility
+  and immutable profile bundles for managed configuration.
 - **MM-011E:** Integrations, analytics reporting and approved campaign management.
 - **MM-011F:** Storage, Security and Audit.
 - **MM-011G:** Final validation and approved consolidated deployment.
+
+During MM-011G or a later administration usability refinement, make the
+Configuration History comparison easier to review. Show human-readable field
+names, relevant units and clearly labelled previous and proposed values.
+Present newly added machines and materials in compact summaries. Keep the
+technical JSON comparison available for advanced review.
 
 The [administration architecture](ADMINISTRATION.md) documents the foundation,
 provisioning and private deployment prerequisites.

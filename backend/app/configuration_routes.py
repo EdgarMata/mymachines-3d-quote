@@ -12,8 +12,8 @@ from app.services.configuration_models import (
     Configuration, ConfigurationExport, ConfigurationInvalid, SettingsModel, strict_json,
 )
 from app.services.configuration_store import (
-    Comparison, ConfigurationConflict, ConfigurationState, ConfigurationUnavailable, DraftInfo, History, RevisionInfo,
-    MAX_AUDIT_RECORDS, MAX_REVISIONS,
+    Comparison, ConfigurationConflict, ConfigurationEditorState, ConfigurationState, ConfigurationUnavailable,
+    DraftInfo, History, RevisionInfo, MAX_AUDIT_RECORDS, MAX_REVISIONS,
 )
 
 MAX_REQUEST_BYTES = 128 * 1024
@@ -30,6 +30,7 @@ class UpdateDraft(SettingsModel):
     token: Identifier
     configuration: Configuration
     description: Description = ""
+    structured: bool = False
 
 
 class DraftAction(SettingsModel):
@@ -94,9 +95,9 @@ def configuration_router(store, require_session, require_mutation):
             raise AdminDenied(404, "Configuration management is disabled.")
         return store
 
-    @router.get("", response_model=ConfigurationState, dependencies=[Depends(require_session)])
-    def state():
-        return invoke(enabled().state)
+    @router.get("", response_model=ConfigurationState | ConfigurationEditorState, dependencies=[Depends(require_session)])
+    def state(editor: bool = False):
+        return invoke(enabled().state, editor)
 
     @router.get("/active", response_model=RevisionInfo, dependencies=[Depends(require_session)])
     def active():
@@ -131,7 +132,7 @@ def configuration_router(store, require_session, require_mutation):
     async def update(request: Request):
         operation = enabled().update_draft
         data = await body(request, UpdateDraft)
-        return await run_in_threadpool(invoke, operation, data.token, data.configuration, data.description)
+        return await run_in_threadpool(invoke, operation, data.token, data.configuration, data.description, data.structured)
 
     @router.post("/discard", status_code=204, dependencies=[Depends(require_mutation)])
     async def discard(request: Request):

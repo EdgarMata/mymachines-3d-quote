@@ -12,8 +12,8 @@ from pydantic import Field, JsonValue
 from app.api_config import boolean_setting
 from app.services.commercial_features import private_path
 from app.services.configuration_models import (
-    Configuration, ConfigurationExport, ConfigurationInvalid, SettingsModel, MAX_DOCUMENT_BYTES,
-    validate_configuration,
+    Configuration, ConfigurationExport, ConfigurationInvalid, FilamentProfile, SettingsModel, MAX_DOCUMENT_BYTES,
+    available_filament_profiles, validate_configuration,
 )
 from app.services.estimate_inputs import EstimateInputs, canonical_json, digest
 from app.services.private_sqlite import begin_immediate, private_sqlite, retry_busy_before_transaction
@@ -67,6 +67,11 @@ class AuditInfo(SettingsModel):
 class ConfigurationState(SettingsModel):
     active: RevisionInfo
     draft: DraftInfo | None
+
+
+class ConfigurationEditorState(ConfigurationState):
+    active_configuration: Configuration
+    filament_profiles: list[FilamentProfile]
 
 
 class History(SettingsModel):
@@ -246,9 +251,17 @@ class ConfigurationStore:
         with self.connect() as db:
             return self._info(self._active(db))
 
-    def state(self):
+    def state(self, include_editor=False):
         with self.connect() as db:
-            return ConfigurationState(active=self._info(self._active(db)), draft=self._draft_info(self._draft(db)))
+            active = self._active(db)
+            state = ConfigurationState(active=self._info(active), draft=self._draft_info(self._draft(db)))
+        if not include_editor:
+            return state
+        return ConfigurationEditorState(
+            active=state.active, draft=state.draft,
+            active_configuration=Configuration.model_validate_json(active[8]),
+            filament_profiles=available_filament_profiles(self.profiles),
+        )
 
     def new_draft(self, active_id, description, imported=None):
         if imported is not None:
@@ -265,8 +278,15 @@ class ConfigurationStore:
             self._audit(db, "draft_import" if imported is not None else "draft_create", draft_id=draft_id)
             return self._draft_info(self._draft(db))
 
-    def update_draft(self, token, config, description):
+    def update_draft(self, token, config, description, structured=False):
         document = document_text(config)
+        if structured:
+            with self.connect() as db:
+                row = self._check_draft(db, token)
+            saved = Configuration.model_validate_json(row[5])
+            if config.pricing.configuration_kind != saved.pricing.configuration_kind:
+                raise ConfigurationInvalid("Structured editing preserves the existing configuration kind.")
+            self._verify_draft(config, row[6])
         with self.connect(write=True) as db:
             row = self._check_draft(db, token)
             # Retain hashes for unchanged references, including imported ones.
@@ -283,14 +303,17 @@ class ConfigurationStore:
             db.execute("DELETE FROM draft")
             self._audit(db, "draft_discard", draft_id=row[0])
 
+    def _verify_draft(self, config, recorded_hashes):
+        hashes, _ = self.verify(config)
+        expected = json.loads(recorded_hashes) if recorded_hashes else {}
+        if any(hashes[key] != expected[key] for key in hashes.keys() & expected.keys()):
+            raise ConfigurationInvalid("Approved profile contents differ from the recorded fingerprints.")
+        return hashes
+
     def validate_draft(self, token):
         with self.connect() as db:
             row = self._check_draft(db, token)
-        config = Configuration.model_validate_json(row[5])
-        hashes, _ = self.verify(config)
-        expected = json.loads(row[6]) if row[6] else {}
-        if any(hashes[key] != expected[key] for key in hashes.keys() & expected.keys()):
-            raise ConfigurationInvalid("Approved profile contents differ from the recorded fingerprints.")
+        hashes = self._verify_draft(Configuration.model_validate_json(row[5]), row[6])
         with self.connect(write=True) as db:
             self._check_draft(db, token)
             db.execute("UPDATE draft SET token=?, validated=? WHERE singleton=1", (uuid4().hex, canonical_json(hashes)))

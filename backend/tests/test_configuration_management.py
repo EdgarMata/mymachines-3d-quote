@@ -29,6 +29,7 @@ from app.services.configuration_models import Configuration, ConfigurationInvali
 from app.services.configuration_store import ConfigurationConflict, ConfigurationStore, ConfigurationUnavailable, configured_store
 from app.services.estimate_store import EstimateStore
 from app.services.printing_config import PROJECT_ROOT
+from app.services.pricing import PricingConfig, calculate_pricing
 
 
 def example():
@@ -209,6 +210,7 @@ class ConfigurationTests(unittest.TestCase):
         path = "/admin/configuration"
         with TestClient(app, base_url=origin) as client:
             self.assertEqual(client.get(path + "/export").status_code, 401)
+            self.assertEqual(client.get(path + "?editor=true").status_code, 401)
             self.assertEqual(client.post(path + "/draft", json={}).status_code, 401)
             login = client.post("/admin/login", json={"password": password}, headers={"Origin": origin})
             headers = {"Origin": origin, "X-Admin-CSRF": login.json()["csrf_token"]}
@@ -222,6 +224,12 @@ class ConfigurationTests(unittest.TestCase):
             self.assertNotIn(password, export.text)
             self.assertNotIn(headers["X-Admin-CSRF"], export.text)
             self.assertNotIn(str(self.root), export.text)
+            editor = client.get(path + "?editor=true")
+            self.assertEqual(editor.status_code, 200)
+            self.assertEqual(editor.headers["cache-control"], "no-store")
+            self.assertEqual(editor.json()["active_configuration"], export.json()["configuration"])
+            self.assertIn({"name": "mymachines_petg.json", "material_id": "PETG"}, editor.json()["filament_profiles"])
+            self.assertNotIn(str(PROJECT_ROOT), editor.text)
             self.assertEqual(client.post(path + "/import", json={"active_id": first.id, "document":
                 {**export.json(), "secret": "synthetic"}}, headers=headers).status_code, 422)
             malformed = '{"active_id":"test","active_id":"test"}'
@@ -232,6 +240,14 @@ class ConfigurationTests(unittest.TestCase):
             candidate = client.post(path + "/import", json={"active_id": first.id, "document": export.json()}, headers=headers)
             self.assertEqual(candidate.status_code, 200)
             token = candidate.json()["token"]
+            payload = {"token": token, "configuration": export.json()["configuration"], "structured": True}
+            self.assertEqual(client.put(path + "/draft", json=payload, headers={"Origin": origin}).status_code, 403)
+            self.assertEqual(client.put(path + "/draft", json=payload,
+                                        headers={**headers, "Origin": "https://other.example.test"}).status_code, 403)
+            saved = client.put(path + "/draft", json=payload, headers=headers)
+            self.assertEqual(saved.status_code, 200)
+            self.assertEqual(client.put(path + "/draft", json=payload, headers=headers).status_code, 409)
+            token = saved.json()["token"]
             self.assertEqual(client.post(path + "/activate", json={"token": token}, headers=headers).status_code, 422)
             validated = client.post(path + "/validate", json={"token": token}, headers=headers)
             self.assertTrue(validated.json()["validated"])
@@ -239,6 +255,92 @@ class ConfigurationTests(unittest.TestCase):
             self.assertEqual(client.post(path + "/activate", json={"token": validated.json()["token"]},
                                          headers=headers).status_code, 200)
             self.assertEqual(client.get(path + "/history?limit=1").json()["next_offset"], 1)
+
+    def test_structured_sections_save_one_draft_and_reject_invalid_cross_references(self):
+        profiles = self.root / "profiles"
+        shutil.copytree(PROJECT_ROOT / "profiles", profiles)
+        store = ConfigurationStore(self.store.directory, profiles=profiles)
+        first = store.bootstrap(self.config)
+        draft = store.new_draft(first.id, "Synthetic structured editing")
+        filament = profiles / "filaments" / "synthetic_abs.json"
+        material_profile = json.loads((filament.parent / "mymachines_petg.json").read_text())
+        material_profile["filament_type"] = ["ABS"]
+        filament.write_text(json.dumps(material_profile))
+        (filament.parent / "linked.json").symlink_to(filament)
+        (filament.parent / "malformed.json").write_text('{"type":"filament","type":"filament"}')
+        choices = {(profile.name, profile.material_id) for profile in store.state(True).filament_profiles}
+        self.assertIn((filament.name, "ABS"), choices)
+        self.assertFalse({"linked.json", "malformed.json"} & {name for name, _ in choices})
+
+        data = draft.configuration.model_dump(mode="json")
+        machines = data["catalogue"]["machines"]
+        machines["synthetic_new"] = {**machines["my_mini_04"], "label": "Synthetic machine", "operational": False}
+        data["pricing"]["machines"]["synthetic_new"] = dict(data["pricing"]["machines"]["my_mini_04"])
+        data["machine_order"].insert(0, "synthetic_new")
+
+        def save(token):
+            return store.update_draft(token, Configuration.model_validate(data), draft.description, structured=True)
+
+        machines["synthetic_new"]["quoting_enabled"] = True
+        with self.assertRaisesRegex(ConfigurationInvalid, "approved printer profile"):
+            save(draft.token)
+        self.assertEqual(store.state().draft, draft)
+        machines["synthetic_new"]["quoting_enabled"] = False
+        machines_saved = save(draft.token)
+        with self.assertRaises(ConfigurationConflict):
+            save(draft.token)
+
+        data["catalogue"]["materials"]["ABS"] = {"label": "Synthetic ABS", "filament_profile": filament.name,
+                                                 "qualities": ["standard"]}
+        with self.assertRaisesRegex(ConfigurationInvalid, "cover exactly"):
+            save(machines_saved.token)
+        data["pricing"]["materials"]["ABS"] = {"cost_per_kg_eur": 21.25}
+        data["catalogue"]["default_material"] = "ABS"
+        data["catalogue"]["default_quality"] = "fine"
+        with self.assertRaisesRegex(ConfigurationInvalid, "default"):
+            save(machines_saved.token)
+        data["catalogue"]["default_quality"] = "standard"
+        filament.write_text(json.dumps({**material_profile, "compatible_printers": []}))
+        with self.assertRaisesRegex(ConfigurationInvalid, "incompatible"):
+            save(machines_saved.token)
+        self.assertEqual(store.state().draft, machines_saved)
+        filament.write_text(json.dumps(material_profile))
+        materials_saved = save(machines_saved.token)
+
+        data["pricing"]["commercial"]["minimum_order_eur"] = 33.25
+        data["pricing"]["configuration_kind"] = "private"
+        with self.assertRaisesRegex(ConfigurationInvalid, "configuration kind"):
+            save(materials_saved.token)
+        data["pricing"]["configuration_kind"] = "demonstration"
+        pricing_saved = save(materials_saved.token)
+        self.assertEqual(pricing_saved.id, draft.id)
+        self.assertFalse(pricing_saved.validated)
+        self.assertEqual(store.export().configuration, self.config)
+        self.assertEqual(store.pin().revision_id, first.id)
+        self.assertIn("/pricing/commercial/minimum_order_eur", [change.path for change in store.compare(pricing_saved.token).changes])
+        validated = store.validate_draft(pricing_saved.token)
+        second = store.activate_draft(validated.token)
+        active = store.export(second.id).configuration
+        self.assertEqual(active.machine_order[0], "synthetic_new")
+        self.assertEqual(active.pricing.materials["ABS"].cost_per_kg_eur, 21.25)
+        self.assertEqual(active.pricing.commercial.minimum_order_eur, 33.25)
+        self.assertEqual(set(active.catalogue.machines), set(active.pricing.machines))
+        self.assertEqual(set(active.catalogue.materials), set(active.pricing.materials))
+        self.assertEqual(active.storage, self.config.storage)
+        store.rollback(second.id, first.id, "Synthetic rollback")
+        self.assertEqual(store.export().configuration, self.config)
+
+    def test_machine_indicator_reference_values_from_pricing_engine(self):
+        # These synthetic inputs are also used by the frontend unit tests.
+        pricing = PricingConfig("Synthetic machine", 1800, 300, 3000, 0.1875, 0.3125, 0.28,
+                                24, 7.5, 2.5, 0, 0, 0)
+        result = calculate_pricing(filament_cost_eur=0, print_time_seconds=3600, config=pricing)
+        self.assertEqual(result["rates"]["depreciation_per_hour_eur"], 0.5)
+        self.assertEqual(result["rates"]["maintenance_per_hour_eur"], 0.1875)
+        self.assertEqual(result["rates"]["electricity_per_hour_eur"], 0.0875)
+        self.assertEqual(result["internal"]["failure_exposed_cost_eur"], 0.78)
+        self.assertEqual(result["costs"]["setup_labour_eur"], 3)
+        self.assertEqual(result["costs"]["postprocess_labour_eur"], 1)
 
     def test_cli_bootstrap_uses_effective_json_then_requires_explicit_activation(self):
         if not Path("/opt/orca/AppRun").is_file():
