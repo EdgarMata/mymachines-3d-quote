@@ -1,5 +1,32 @@
 # Project status — 2026-12-04
 
+## MM-011A — administration and shared appearance validated locally
+
+- Added shared System, Light and Dark appearance, a responsive administration
+  layout with ten routes and an authenticated dashboard. Unavailable metrics
+  and planned sections are labelled. The public quotation flow keeps its
+  existing pricing and provenance.
+- Added private single-operator provisioning, scrypt verification, expiring
+  server-side sessions, revocation, same-origin and CSRF checks, and bounded
+  login attempts. The administration SQLite schema is version 1 and has a
+  separate private storage path. Administration defaults to disabled.
+- Local validation passed 30 focused backend tests, 17 frontend tests and
+  the frontend production build. Chromium validation used a synthetic STL
+  with real geometry analysis and a fixture estimate. It covered theme
+  switching with a loaded model, consent and commercial form appearance,
+  a shared preference across both areas, sign-in and logout, and mobile
+  navigation. Seven screenshots were captured outside Git.
+- The final review added server-side HTTPS enforcement, a reusable
+  authenticated mutation dependency and a 256 KiB SQLite page budget.
+  The login form sends credentials through its explicit JSON POST and
+  excludes the password from native form submission. The focused backend
+  and public contract suites passed 33 tests after the security changes.
+- MM-011B can use this foundation for immutable coherent configuration
+  revisions and atomic activation. Private ingress and deployment
+  qualification remain pending. Existing commercial, security, privacy
+  and public launch gates remain in force.
+  [Administration architecture](ADMINISTRATION.md)
+
 ## MM-010E — commercial analytics and attribution foundation
 
 - Added independent measurement and campaign choices in the synthetic

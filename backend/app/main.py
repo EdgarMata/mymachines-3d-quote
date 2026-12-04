@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from app.admin_routes import AdminDenied, admin_router, denied_response
 from app.api_config import load_api_settings
 from app.api_errors import PublicErrorMiddleware, http_error, response_error, validation_error
 from app.api_models import (
@@ -18,6 +19,7 @@ from app.api_models import (
     OptionsResponse, RootResponse, SliceResponse, UploadResponse, CommercialOptions, LeadReceipt,
 )
 
+from app.services.admin_auth import load_admin_settings
 from app.services.upload_validation import (
     UploadBodyLimitMiddleware,
     validate_stl_upload,
@@ -68,6 +70,11 @@ app = FastAPI(
     openapi_url="/openapi.json" if api_settings.docs else None,
     responses={code: {"model": ErrorResponse} for code in (400, 413, 422, 500, 503, 504)},
 )
+app.add_exception_handler(AdminDenied, denied_response)
+app.include_router(admin_router(
+    load_admin_settings(api_settings.environment),
+    lambda: public_options(commercial_features),
+))
 app.add_exception_handler(RequestValidationError, validation_error)
 app.add_exception_handler(ResponseValidationError, response_error)
 app.add_exception_handler(StarletteHTTPException, http_error)

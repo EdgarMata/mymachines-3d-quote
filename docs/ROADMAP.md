@@ -57,6 +57,21 @@ estimates alongside MyMachines lead generation.
   budget and available private disk space; the current defaults cannot retain a
   maximum-size upload even when empty. No storage implementation changes in B.2.
 
+### MM-011 delivery stages
+
+- **MM-011A:** Shared appearance, protected navigation, single-operator
+  authentication and the dashboard foundation.
+- **MM-011B:** Immutable coherent revisions, private storage, atomic activation
+  and persistent configuration audit history.
+- **MM-011C:** Machines, Materials and Pricing.
+- **MM-011D:** Print Profiles.
+- **MM-011E:** Integrations, analytics reporting and approved campaign management.
+- **MM-011F:** Storage, Security and Audit.
+- **MM-011G:** Final validation and approved consolidated deployment.
+
+The [administration architecture](ADMINISTRATION.md) documents the foundation,
+provisioning and private deployment prerequisites.
+
 The settings milestone does not waive pending security, licensing, price/profile
 qualification or private VPS resilience gates.
 
@@ -100,9 +115,18 @@ All numerical limits above are provisional engineering proposals, not approved c
 - Configure public DNS, reverse proxy, TLS, upload/timeouts and rate limits only after maintainer approval. Verify externally; provide a visible source/license link as applicable.
 
 ## Later / backlog
-Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commercial prices and physical print qualification; frontend bundle splitting; new materials/machines/features. Do not expand scope until current release gates are addressed.
+Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commercial prices and physical print qualification; new materials/machines/features. Do not expand scope until current release gates are addressed.
 
 ## Technical debt and remaining validation
+- **Administration follow-up.** Add individual administrator accounts,
+  role-based permissions and multi-factor authentication in a later security
+  milestone. Review frontend bundle size and lazy loading of the 3D viewer
+  separately. Sidebar icons and additional mobile navigation refinements are
+  optional design follow-up.
+- **Native slicing validation.** The MM-011A local container used a read-only
+  workspace and lacked OrcaSlicer. Its native estimate test could not qualify
+  slicing or establish a regression. The native AMD64 and ARM64 CI jobs use
+  the backend image with OrcaSlicer for integration coverage.
 - **Commercial SQLite lease contention.** In local Docker validation,
   `test_commercial_delivery.TestOutbox.test_lease_fencing_with_competing_workers_and_recovery`
   exhausted the existing 100 ms busy wait at `BEGIN IMMEDIATE` on the

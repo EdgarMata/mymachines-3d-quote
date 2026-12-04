@@ -95,6 +95,10 @@ is available only as an opt-in synthetic local preview. See
 configuration, limits and failure behavior. Estimates remain free of mandatory
 registration and continue when commercial storage is unavailable.
 
+The quotation and administration pages share System, Light and Dark appearance.
+The [administration foundation](docs/ADMINISTRATION.md) describes the optional
+operator sign-in and private setup for `/admin`.
+
 ## Getting Started
 
 ### Requirements

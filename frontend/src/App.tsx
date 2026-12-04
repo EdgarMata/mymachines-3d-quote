@@ -5,6 +5,7 @@ import { browserEvent, firstTouchCampaign, previewHeaders } from "./analytics";
 import { responseError } from "./apiErrors";
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
+import AppearanceSelector from "./components/AppearanceSelector";
 import ModelViewer from "./components/ModelViewer";
 
 type MaterialOption = {
@@ -346,6 +347,7 @@ function App() {
   if (loadingOptions) {
     return (
       <div className="page">
+        <div className="quote-appearance"><AppearanceSelector /></div>
         <div className="status-card">Loading printing options...</div>
       </div>
     );
@@ -354,6 +356,7 @@ function App() {
   if (!options) {
     return (
       <div className="page">
+        <div className="quote-appearance"><AppearanceSelector /></div>
         <div className="status-card">
           <h2>Unable to load printing options</h2>
 
@@ -367,6 +370,7 @@ function App() {
 
   return (
     <div className="page">
+      <div className="quote-appearance"><AppearanceSelector /></div>
       <section className="hero">
         <span className="eyebrow">MYMACHINES</span>
 

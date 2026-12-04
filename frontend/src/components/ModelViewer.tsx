@@ -1,11 +1,10 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
 
 import {
   Bounds,
   Edges,
-  Environment,
   Grid,
   OrbitControls,
 } from "@react-three/drei";
@@ -13,6 +12,9 @@ import {
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
 import * as THREE from "three";
+import { useResolvedAppearance } from "../appearance";
+
+const camera = { position: [180, -180, 140] as [number, number, number], fov: 45 };
 
 type Orientation = {
   x: number;
@@ -152,8 +154,55 @@ function STLModel({
       receiveShadow
       onPointerDown={handlePointerDown}
     >
-      <meshStandardMaterial color="#39aaf5" roughness={0.48} metalness={0.08} />
+      <meshStandardMaterial
+        color={getComputedStyle(document.documentElement).getPropertyValue("--mm-brand-blue").trim()}
+        roughness={0.48}
+        metalness={0.08}
+      />
     </mesh>
+  );
+}
+
+function PrintBed({ buildVolume }: { buildVolume: BuildVolume }) {
+  // The selector applies CSS tokens before notifying the viewer.
+  useResolvedAppearance();
+  const css = getComputedStyle(document.documentElement);
+  const color = (name: string) => css.getPropertyValue(`--mm-${name}`).trim();
+
+  return (
+    <>
+      <color attach="background" args={[color("viewer-background")]} />
+
+      {/* Print bed displayed for the selected machine */}
+      <mesh position={[0, 0, -0.15]} receiveShadow>
+        <planeGeometry args={[buildVolume.x, buildVolume.y]} />
+
+        <meshStandardMaterial
+          color={color("viewer-bed")}
+          roughness={0.85}
+          metalness={0.05}
+          side={THREE.FrontSide}
+        />
+
+        <Edges color={color("brand-blue")} threshold={15} />
+      </mesh>
+
+      {/* Print bed grid */}
+      <Grid
+        args={[buildVolume.x, buildVolume.y]}
+        rotation={[Math.PI / 2, 0, 0]}
+        position={[0, 0, -0.13]}
+        infiniteGrid={false}
+        cellSize={10}
+        cellThickness={0.6}
+        cellColor={color("viewer-grid")}
+        sectionSize={50}
+        sectionThickness={1.2}
+        sectionColor={color("viewer-grid-major")}
+        fadeDistance={1000}
+        fadeStrength={0}
+      />
+    </>
   );
 }
 
@@ -227,17 +276,12 @@ function ModelViewer({
     <div className="model-viewer-wrapper">
       <div className="model-viewer">
         <Canvas
-          camera={{
-            position: [180, -180, 140],
-            fov: 45,
-          }}
+          camera={camera}
           shadows
           onCreated={({ camera }) => {
             camera.up.set(0, 0, 1);
           }}
         >
-          <color attach="background" args={["#f7f8fa"]} />
-
           <ambientLight intensity={1.2} />
 
           <directionalLight
@@ -246,49 +290,19 @@ function ModelViewer({
             castShadow
           />
 
-          <Suspense fallback={null}>
-            {/* Print bed - Prusa MK3S */}
-            <mesh position={[0, 0, -0.15]} receiveShadow>
-              <planeGeometry args={[buildVolume.x, buildVolume.y]} />
+          <directionalLight position={[-90, 50, 80]} intensity={0.45} />
 
-              <meshStandardMaterial
-                color="#edf1f5"
-                roughness={0.85}
-                metalness={0.05}
-                side={THREE.FrontSide}
-              />
+          <PrintBed buildVolume={buildVolume} />
 
-              <Edges color="#39aaf5" threshold={15} />
-            </mesh>
-
-            {/* Print bed grid */}
-            <Grid
-              args={[buildVolume.x, buildVolume.y]}
-              rotation={[Math.PI / 2, 0, 0]}
-              position={[0, 0, -0.13]}
-              infiniteGrid={false}
-              cellSize={10}
-              cellThickness={0.6}
-              cellColor="#b5c9d8"
-              sectionSize={50}
-              sectionThickness={1.2}
-              sectionColor="#69a9d3"
-              fadeDistance={1000}
-              fadeStrength={0}
+          {/* Automatic camera framing: STL only */}
+          <Bounds fit clip observe margin={1.3}>
+            <STLModel
+              file={file}
+              orientation={orientation}
+              placeFaceMode={placeFaceMode}
+              onFaceSelected={placeFaceOnBed}
             />
-
-            {/* Automatic camera framing: STL only */}
-            <Bounds fit clip observe margin={1.3}>
-              <STLModel
-                file={file}
-                orientation={orientation}
-                placeFaceMode={placeFaceMode}
-                onFaceSelected={placeFaceOnBed}
-              />
-            </Bounds>
-
-            <Environment preset="studio" />
-          </Suspense>
+          </Bounds>
 
           <OrbitControls
             makeDefault
