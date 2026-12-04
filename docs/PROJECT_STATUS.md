@@ -1,5 +1,41 @@
 # Project status — 2026-12-04
 
+## MM-011D — managed OrcaSlicer profiles
+
+- The optional private profile library uses an explicit configuration-store
+  migration from SQLite schema 1 to 2. The configuration document stays
+  at version 1 and the commercial database stays at version 3.
+- Supported JSON presets create immutable versions and share content by
+  SHA-256. The active revision, draft, history and estimate provenance
+  retain their previous records. Missing historical bytes remain unavailable.
+- Installation, catalogue associations, controlled calibration, export and
+  retirement use the protected configuration API. Existing revision
+  validation and activation require exact combination evidence for new
+  managed references. OrcaSlicer remains pinned at 2.4.2.
+- The protected calibration and real estimate checks passed with the
+  pinned engine. A process change from 0.20 mm to 0.28 mm changed a
+  synthetic quotation from 60 layers and 625 seconds to 43 layers and
+  466 seconds. An estimate already in flight kept the original inputs,
+  and rollback restored the original statistics.
+- The local management and administration regression run passed 29 tests.
+  All five profile-specific tests also passed against the final field policy.
+  The frontend passed 23 tests.
+- Docker integration passed the complete configuration-isolation, HTTP
+  contract and pricing rollback procedure. All 11 Nginx tests passed and
+  all 28 private context canaries were excluded. Chromium verified the
+  protected import, draft association, calibration and activation flow.
+  Seven synthetic Light, Dark and mobile previews are kept outside Git.
+- Final review limited grandfathering to exact profile combinations in
+  previously activated revisions, preserved legacy basenames and guarded
+  the engine record and final retirement with SQLite triggers. Eight
+  focused tests passed on the rebuilt image, including replacement protection,
+  schema-1 compatibility and the original real slicing and rollback sequence.
+  The Docker context check again excluded all 28 private canaries.
+- Production qualification remains pending. The initial import policy is
+  limited to approved 0.4 mm Prusa-family CLI presets and compatible complete
+  filament and process presets. Existing release gates remain in force.
+  [Print profile management](PRINT_PROFILE_MANAGEMENT.md)
+
 ## MM-011C — structured Machines, Materials and Pricing administration
 
 - The three operator pages edit one shared draft. Structured saves check

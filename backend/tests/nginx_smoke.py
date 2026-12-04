@@ -116,10 +116,10 @@ class TestNginxPublicAPI(unittest.TestCase):
         with self.subTest(asset="administration application"):
             self.assertTrue(any("Administration navigation" in source and "Configuration History" in source
                                 for source in dependencies), "Administration UI is missing from reachable chunks.")
-            for heading in ("Machine catalogue", "Material catalogue", "Global commercial settings"):
+            for heading in ("Machine catalogue", "Material catalogue", "Global commercial settings", "Controlled test slice"):
                 self.assertTrue(any(heading in source for source in dependencies), heading)
 
-        for path in ("/admin", "/admin/configuration-history", "/admin/machines", "/admin/materials", "/admin/pricing"):
+        for path in ("/admin", "/admin/configuration-history", "/admin/machines", "/admin/materials", "/admin/pricing", "/admin/print-profiles"):
             with self.subTest(path=path):
                 self.assertEqual(self.read_static(path, {"text/html"}), html)
 

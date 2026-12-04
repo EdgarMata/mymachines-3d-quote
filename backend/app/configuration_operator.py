@@ -13,8 +13,18 @@ from app.services.slicer import ORCA_PRINTER_PROFILES
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["bootstrap"])
-    parser.parse_args()
+    parser.add_argument("command", choices=["bootstrap", "initialize-profiles"])
+    args = parser.parse_args()
+    if args.command == "initialize-profiles":
+        from app.services.managed_profiles import initialize_profiles
+
+        try:
+            store = ConfigurationStore(configuration_directory(), production=load_api_settings().environment == "production")
+            result = initialize_profiles(store)
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+            parser.exit(1, "Profile initialization failed. Check the original approved profile files, pinned engine and private revision store.\n")
+        print(f"Profile management initialized. Historical revisions without all original profiles: {result['revisions_unavailable']}.")
+        return
     try:
         catalogue = load_printing_config()
         config = Configuration.model_validate({

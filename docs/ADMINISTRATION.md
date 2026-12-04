@@ -159,6 +159,13 @@ checks the entire shared draft. Open **Configuration History** to compare with
 the active revision and explicitly activate. History also provides rollback,
 import, export and an advanced JSON editor.
 
+With the optional profile library initialized, **Print Profiles** lists
+immutable printer, filament and process versions. Preview and install a
+supported preset, associate it with the shared draft and run the relevant
+controlled test slices before validation. Machine and material editors can
+select installed versions. Profile access uses the same protected routes
+and private revision lifecycle. See [Print profile management](PRINT_PROFILE_MANAGEMENT.md).
+
 Unsaved edits stay in the current form. Switching records, leaving the page,
 signing out or reloading a conflicting draft prompts before discarding them.
 After a conflict, keep or note any local edits, reload the shared draft and
@@ -171,7 +178,7 @@ storage, supported fields, cost indicators and API behavior.
 | --- | --- |
 | MM-011B | Immutable configuration revisions and atomic activation |
 | MM-011C | Structured Machines, Materials and Pricing editors |
-| MM-011D | Print Profiles |
+| MM-011D | Immutable print profiles, controlled calibration and exact bundle rollback |
 | MM-011E | Integrations, analytics and approved campaign settings |
 | MM-011F | Storage, Security and Audit |
 | MM-011G | Final validation and approved consolidated deployment |

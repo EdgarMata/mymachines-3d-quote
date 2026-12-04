@@ -22,6 +22,7 @@ const summaries = ["Successful estimates", "Commercial requests", "CRM leads", "
 const settingsSections: Record<string, SettingsSection> = {
   "/admin/machines": "machines",
   "/admin/materials": "materials",
+  "/admin/print-profiles": "print-profiles",
   "/admin/pricing": "pricing",
 };
 

@@ -64,6 +64,7 @@ export type ConfigurationRevision = {
   actor: string;
   source_revision: string | null;
   rollback_of: string | null;
+  profiles_available?: boolean | null;
 };
 
 export type Draft = {
@@ -77,10 +78,12 @@ export type Draft = {
 };
 
 export type ConfigurationState = { active: ConfigurationRevision; draft: Draft | null };
-export type FilamentProfile = { name: string; material_id: string };
+export type FilamentProfile = { name: string; material_id: string; label?: string };
 export type ConfigurationEditorState = ConfigurationState & {
   active_configuration: Configuration;
   filament_profiles: FilamentProfile[];
+  managed_profiles: boolean;
+  printer_profiles: Record<string, string>;
 };
 export type Comparison = { changes: { path: string; active: unknown; draft: unknown }[]; truncated: boolean };
 

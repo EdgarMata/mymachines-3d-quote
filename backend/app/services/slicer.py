@@ -4,6 +4,7 @@ import json
 import math
 import os
 import shlex
+import sys
 import tempfile
 from pathlib import Path
 from app.services.input_validation import InputValidationError, validate_printing_options
@@ -31,6 +32,7 @@ PROJECT_ROOT = Path(
 )
 
 ORCA_APP_ID = "com.orcaslicer.OrcaSlicer"
+MAX_MANAGED_OUTPUT_BYTES = 64 * 1024 * 1024
 
 ORCA_COMMAND = shlex.split(
     os.getenv(
@@ -259,6 +261,15 @@ def slice_stl(
         if inputs is not None:
             inputs.slicer["runtime_filament_sha256"] = digest(runtime_filament.read_bytes())
 
+        managed = inputs is not None and inputs.profile_engine is not None
+        if managed:
+            if ORCA_COMMAND != ["/opt/orca/AppRun"]:
+                raise RuntimeError("Managed profiles require the pinned OrcaSlicer executable.")
+            inputs.slicer["profile_engine"] = inputs.profile_engine
+            inputs.slicer["runtime_profiles_sha256"] = {
+                "printer": digest(printer_profile.read_bytes()), "process": digest(process_profile.read_bytes()),
+                "filament": inputs.slicer["runtime_filament_sha256"],
+            }
         command = [
             *ORCA_COMMAND,
 
@@ -280,9 +291,18 @@ def slice_stl(
             str(stl_path),
         ]
 
-        process = run_slicer_process(command, cwd=output_dir, env=slicer_environment(output_dir))
+        if managed:
+            # Apply the file cap in the child before exec, without a Python
+            # preexec callback in the threaded API process.
+            command = [sys.executable, "-I", "-c",
+                       "import os, resource, sys; n=int(sys.argv[1]); "
+                       "resource.setrlimit(resource.RLIMIT_FSIZE,(n,n)); os.execv(sys.argv[2],sys.argv[2:])",
+                       str(MAX_MANAGED_OUTPUT_BYTES), *command]
+        process = run_slicer_process(command, cwd=output_dir, env=slicer_environment(output_dir, managed=managed))
 
         if process.returncode != 0:
+            if managed:
+                raise RuntimeError("OrcaSlicer could not process the approved inputs.")
             raise RuntimeError(
                 "OrcaSlicer failed.\n"
                 f"Return code: {process.returncode}\n"
@@ -295,6 +315,8 @@ def slice_stl(
         )
 
         if not gcode_files:
+            if managed:
+                raise RuntimeError("OrcaSlicer produced no usable output.")
             raise RuntimeError(
                 "OrcaSlicer finished but no G-code file was generated.\n"
                 f"Output directory: {output_dir}\n"
@@ -303,6 +325,9 @@ def slice_stl(
             )
 
         gcode_path = gcode_files[0]
+        if managed and (len(gcode_files) != 1 or gcode_path.is_symlink() or not gcode_path.is_file()
+                        or gcode_path.stat().st_size > MAX_MANAGED_OUTPUT_BYTES):
+            raise RuntimeError("OrcaSlicer output exceeded supported limits.")
 
         try:
             stats = extract_gcode_stats(gcode_path)

@@ -12,15 +12,18 @@ from pydantic import Field, JsonValue
 from app.api_config import boolean_setting
 from app.services.commercial_features import private_path
 from app.services.configuration_models import (
-    Configuration, ConfigurationExport, ConfigurationInvalid, FilamentProfile, SettingsModel, MAX_DOCUMENT_BYTES,
-    available_filament_profiles, validate_configuration,
+    Configuration, ConfigurationExport, ConfigurationInvalid, FilamentProfile, ManagedFilamentProfile, SettingsModel, MAX_DOCUMENT_BYTES,
+    available_filament_profiles, profile_references, validate_configuration,
 )
 from app.services.estimate_inputs import EstimateInputs, canonical_json, digest
 from app.services.private_sqlite import begin_immediate, private_sqlite, retry_busy_before_transaction
+from app.services import profile_repository
 
 DATABASE = "configuration.sqlite3"
 SCHEMA_VERSION = 1
+PROFILE_SCHEMA_VERSION = 2
 PAGE_BUDGET = 16 * 1024 * 1024
+PROFILE_PAGE_BUDGET = 48 * 1024 * 1024
 MAX_REVISIONS = 128
 MAX_AUDIT_RECORDS = 1024
 ACTOR = "administrator"
@@ -43,6 +46,7 @@ class RevisionInfo(SettingsModel):
     actor: str
     source_revision: str | None
     rollback_of: str | None
+    profiles_available: bool | None = None
 
 
 class DraftInfo(SettingsModel):
@@ -71,7 +75,9 @@ class ConfigurationState(SettingsModel):
 
 class ConfigurationEditorState(ConfigurationState):
     active_configuration: Configuration
-    filament_profiles: list[FilamentProfile]
+    filament_profiles: list[ManagedFilamentProfile | FilamentProfile]
+    managed_profiles: bool = False
+    printer_profiles: dict[str, str] = Field(default_factory=dict)
 
 
 class History(SettingsModel):
@@ -107,7 +113,8 @@ def configuration_directory():
 
 def configured_store(environment):
     if boolean_setting("CONFIGURATION_MANAGEMENT_ENABLED", False):
-        return ConfigurationStore(configuration_directory(), production=environment == "production")
+        return ConfigurationStore(configuration_directory(), production=environment == "production",
+                                  profile_management=boolean_setting("MANAGED_PROFILES_ENABLED", False))
     return None
 
 
@@ -143,11 +150,12 @@ def export_digest(config, hashes):
 
 
 class ConfigurationStore:
-    def __init__(self, directory, *, production=False, profiles=None, clock=time.time):
+    def __init__(self, directory, *, production=False, profiles=None, clock=time.time, profile_management=False):
         self.directory, self.production, self.profiles, self.clock = directory, production, profiles, clock
+        self.profile_management = profile_management
 
     @contextmanager
-    def connect(self, *, write=False, initialize=False):
+    def connect(self, *, write=False, initialize=False, migration=False):
         if not initialize and not (self.directory / DATABASE).is_file():
             raise ConfigurationUnavailable("Configuration has not been initialized.")
         with private_sqlite(self.directory, DATABASE) as db:
@@ -156,14 +164,16 @@ class ConfigurationStore:
                 db.execute("PRAGMA secure_delete=ON")
                 # REPLACE must also run the delete triggers on retained rows.
                 db.execute("PRAGMA recursive_triggers=ON")
+                version = db.execute("PRAGMA user_version").fetchone()[0]
                 page_size = db.execute("PRAGMA page_size").fetchone()[0]
-                pages = PAGE_BUDGET // page_size
+                pages = (PROFILE_PAGE_BUDGET if self.profile_management or migration else PAGE_BUDGET) // page_size
                 if db.execute(f"PRAGMA max_page_count={pages}").fetchone()[0] > pages:
                     raise ConfigurationUnavailable("Configuration storage exceeds its capacity.")
-                return db.execute("PRAGMA user_version").fetchone()[0]
+                return version
 
             version = retry_busy_before_transaction(db, configure)
-            if version != SCHEMA_VERSION and (version != 0 or not initialize):
+            expected_version = PROFILE_SCHEMA_VERSION if self.profile_management and not migration else SCHEMA_VERSION
+            if version != expected_version and (version != 0 or not initialize or self.profile_management):
                 raise ConfigurationUnavailable("Unsupported configuration storage schema.")
             if write:
                 begin_immediate(db)
@@ -178,7 +188,7 @@ class ConfigurationStore:
                         for statement in SCHEMA:
                             db.execute(statement)
                         db.execute("PRAGMA user_version=1")
-                    elif version != SCHEMA_VERSION:
+                    elif version != expected_version:
                         raise ConfigurationUnavailable("Unsupported configuration storage schema.")
                 yield db
                 db.commit()
@@ -229,13 +239,50 @@ class ConfigurationStore:
                                 created_at=created, activated_at=int(self.clock()), actor=actor,
                                 source_revision=source, rollback_of=rollback_of)
         db.execute("INSERT INTO revision VALUES (?,?,?,?,?,?,?,?,?,?)",
-                   (*revision.model_dump().values(), document_text(config), canonical_json(hashes)))
+                   (*revision.model_dump(exclude={"profiles_available"}).values(), document_text(config), canonical_json(hashes)))
         db.execute("INSERT INTO active VALUES (1,?) ON CONFLICT(singleton) DO UPDATE SET revision_id=excluded.revision_id",
                    (revision.id,))
         return revision
 
-    def verify(self, config, expected=None):
-        return validate_configuration(config, production=self.production, expected=expected, root=self.profiles)
+    def verify(self, config, expected=None, *, partial=False, qualify=False):
+        if not self.profile_management:
+            return validate_configuration(config, production=self.production, expected=expected, root=self.profiles)
+        with self.connect() as db:
+            engine = profile_repository.verify_engine(db)
+            hashes, profiles = validate_configuration(
+                config, production=self.production, expected=None if partial else expected,
+                loader=lambda category, name: profile_repository.resolve_profile(
+                    db, category, name, (expected or {}).get(f"{category}/{name}")),
+            )
+            if qualify:
+                self._verify_profile_qualification(db, config, engine, hashes)
+            return hashes, profiles
+
+    def _verify_profile_qualification(self, db, config, engine, hashes):
+        successful = {row[0] for row in db.execute("SELECT key FROM profile_test")}
+        pending = set()
+        for names in profile_repository.eligible_combinations(config):
+            fingerprints = profile_repository.combination_fingerprints(names, hashes)
+            key, _ = profile_repository.test_key(engine, fingerprints)
+            if key not in successful:
+                pending.add((names, tuple(fingerprints.values())))
+        if not pending:
+            return
+
+        # Grandfather only exact filename and byte combinations from revisions
+        # active before migration. An old-looking filename is not evidence.
+        for document, manifest, recorded_digest in db.execute(
+                "SELECT document,hashes,digest FROM legacy_profile_revision JOIN revision USING (id) ORDER BY revision.rowid DESC"):
+            original = Configuration.model_validate_json(document)
+            original_hashes = json.loads(manifest)
+            if export_digest(original, original_hashes) != recorded_digest:
+                continue
+            for names in profile_repository.eligible_combinations(original):
+                fingerprints = profile_repository.combination_fingerprints(names, original_hashes)
+                pending.discard((names, tuple(fingerprints.values())))
+            if not pending:
+                return
+        raise ConfigurationInvalid("Every newly eligible profile combination needs a successful test slice.")
 
     def bootstrap(self, config, *, hashes=None):
         hashes, _ = self.verify(config, hashes)
@@ -255,6 +302,19 @@ class ConfigurationStore:
         with self.connect() as db:
             active = self._active(db)
             state = ConfigurationState(active=self._info(active), draft=self._draft_info(self._draft(db)))
+            if include_editor and self.profile_management:
+                rows = db.execute(f"SELECT {profile_repository.VERSION_COLUMNS} FROM profile_version "
+                                  "WHERE retired_at IS NULL ORDER BY filename, created_at, rowid")
+                versions = [profile_repository.read_version(row) for row in rows]
+                return ConfigurationEditorState(
+                    active=state.active, draft=state.draft,
+                    active_configuration=Configuration.model_validate_json(active[8]), managed_profiles=True,
+                    printer_profiles={version["reference"]: version["name"] for version in versions if version["category"] == "printers"},
+                    filament_profiles=[
+                        ManagedFilamentProfile(name=version["reference"], label=version["name"], material_id=version["metadata"]["material_id"])
+                        for version in versions if version["category"] == "filaments"
+                    ],
+                )
         if not include_editor:
             return state
         return ConfigurationEditorState(
@@ -270,6 +330,8 @@ class ConfigurationStore:
             active = self._active(db)
             if active[0] != active_id or self._draft(db):
                 raise ConfigurationConflict("The active revision changed or a draft already exists.")
+            if imported is not None and self.profile_management:
+                self._check_profile_retirements(db, imported.configuration, imported.profile_hashes)
             draft_id = uuid4().hex
             document = active[8] if imported is None else document_text(imported.configuration)
             expected = active[9] if imported is None else canonical_json(imported.profile_hashes)
@@ -289,6 +351,8 @@ class ConfigurationStore:
             self._verify_draft(config, row[6])
         with self.connect(write=True) as db:
             row = self._check_draft(db, token)
+            if self.profile_management:
+                self._check_profile_retirements(db, config, json.loads(row[6]) if row[6] else {})
             # Retain hashes for unchanged references, including imported ones.
             db.execute("UPDATE draft SET token=?, document=?, description=?, validated=NULL WHERE singleton=1",
                        (uuid4().hex, document, description))
@@ -303,9 +367,18 @@ class ConfigurationStore:
             db.execute("DELETE FROM draft")
             self._audit(db, "draft_discard", draft_id=row[0])
 
-    def _verify_draft(self, config, recorded_hashes):
-        hashes, _ = self.verify(config)
+    def _check_profile_retirements(self, db, config, expected):
+        for category, names in profile_references(config).items():
+            for name in names:
+                if profile_repository.is_version_reference(name) and not profile_repository.is_legacy_binding(
+                        db, category, name, expected.get(f"{category}/{name}")):
+                    version = profile_repository.version_record(db, name.removeprefix("managed-").removesuffix(".json"))
+                    if version["retired"]:
+                        raise ConfigurationInvalid("A selected profile version is retired.")
+
+    def _verify_draft(self, config, recorded_hashes, *, qualify=False):
         expected = json.loads(recorded_hashes) if recorded_hashes else {}
+        hashes, _ = self.verify(config, expected if self.profile_management else None, partial=True, qualify=qualify)
         if any(hashes[key] != expected[key] for key in hashes.keys() & expected.keys()):
             raise ConfigurationInvalid("Approved profile contents differ from the recorded fingerprints.")
         return hashes
@@ -313,7 +386,7 @@ class ConfigurationStore:
     def validate_draft(self, token):
         with self.connect() as db:
             row = self._check_draft(db, token)
-        hashes = self._verify_draft(Configuration.model_validate_json(row[5]), row[6])
+        hashes = self._verify_draft(Configuration.model_validate_json(row[5]), row[6], qualify=True)
         with self.connect(write=True) as db:
             self._check_draft(db, token)
             db.execute("UPDATE draft SET token=?, validated=? WHERE singleton=1", (uuid4().hex, canonical_json(hashes)))
@@ -326,7 +399,7 @@ class ConfigurationStore:
         if row[7] is None:
             raise ConfigurationInvalid("Validate the current draft before activation.")
         config = Configuration.model_validate_json(row[5])
-        hashes, _ = self.verify(config, json.loads(row[7]))
+        hashes, _ = self.verify(config, json.loads(row[7]), qualify=True)
         with self.connect(write=True) as db:
             self._check_draft(db, token)
             revision = self._activate(db, config, hashes, row[3], row[4], row[2])
@@ -338,7 +411,7 @@ class ConfigurationStore:
         with self.connect() as db:
             target = self._revision(db, target_id)
         config = Configuration.model_validate_json(target[8])
-        hashes, _ = self.verify(config, json.loads(target[9]))
+        hashes, _ = self.verify(config, json.loads(target[9]), qualify=True)
         with self.connect(write=True) as db:
             if self._active(db)[0] != active_id or active_id == target_id:
                 raise ConfigurationConflict("The active revision changed or is already the requested revision.")
@@ -374,7 +447,12 @@ class ConfigurationStore:
         with self.connect() as db:
             rows = db.execute("SELECT * FROM revision ORDER BY rowid DESC LIMIT ? OFFSET ?", (limit + 1, offset)).fetchall()
             events = db.execute("SELECT * FROM audit ORDER BY id DESC LIMIT ? OFFSET ?", (limit + 1, audit_offset)).fetchall()
-        return History(revisions=[self._info(row) for row in rows[:limit]],
+            available = {row[0] for row in db.execute("SELECT digest FROM profile_blob")} if self.profile_management else None
+        revisions = [self._info(row) for row in rows[:limit]]
+        if available is not None:
+            revisions = [revision.model_copy(update={"profiles_available": set(json.loads(row[9]).values()) <= available})
+                         for revision, row in zip(revisions, rows)]
+        return History(revisions=revisions,
                        audit=[AuditInfo(**dict(zip(AuditInfo.model_fields, row))) for row in events[:limit]],
                        next_offset=offset + limit if len(rows) > limit else None,
                        next_audit_offset=audit_offset + limit if len(events) > limit else None)
@@ -387,5 +465,6 @@ class ConfigurationStore:
         if export_digest(config, hashes) != row[1]:
             raise ConfigurationUnavailable("Active configuration integrity check failed.")
         _, profiles = self.verify(config, hashes)
+        engine = profile_repository.pinned_engine() if self.profile_management else None
         return EstimateInputs(json.dumps(config.ordered_catalogue(), separators=(",", ":"), allow_nan=False),
-                              config.pricing, revision_id=row[0], profile_bundle=profiles)
+                              config.pricing, revision_id=row[0], profile_bundle=profiles, profile_engine=engine)

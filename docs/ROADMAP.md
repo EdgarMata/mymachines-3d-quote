@@ -67,7 +67,9 @@ estimates alongside MyMachines lead generation.
 - **MM-011C:** Structured Machines, Materials and Pricing editors with shared
   draft validation and activation through Configuration History.
 - **MM-011D:** Print Profiles, including approved installation, compatibility
-  and immutable profile bundles for managed configuration.
+  and immutable profile bundles for managed configuration. See
+  [Print profile management](PRINT_PROFILE_MANAGEMENT.md) for the initial
+  supported OrcaSlicer preset policy and rollout qualification.
 - **MM-011E:** Integrations, analytics reporting and approved campaign management.
 - **MM-011F:** Storage, Security and Audit.
 - **MM-011G:** Final validation and approved consolidated deployment.
@@ -77,6 +79,22 @@ Configuration History comparison easier to review. Show human-readable field
 names, relevant units and clearly labelled previous and proposed values.
 Present newly added machines and materials in compact summaries. Keep the
 technical JSON comparison available for advanced review.
+
+#### Future print profile compatibility
+
+- **Machine-specific profile mapping.** Resolve printer, filament and
+  process combinations by selected machine, material and customer-facing
+  quality. Keep material and quality selections simple. Standard quality
+  could use different process profiles for Prusa MK3S, MyCoreXY and
+  MyGiga1M3.
+- **Extended OrcaSlicer compatibility.** Progressively qualify additional
+  printer families, nozzle diameters and preset dependencies beyond the
+  initial Prusa-compatible 0.4 mm import policy. Preserve the supported
+  settings policy and require explicit qualification for each addition.
+
+Both enhancements can follow the initial Prusa MK3S commercial pilot. The
+pilot still requires its existing technical, operational and commercial
+qualification.
 
 The [administration architecture](ADMINISTRATION.md) documents the foundation,
 provisioning and private deployment prerequisites.

@@ -40,8 +40,9 @@ function openMachine(id: string | null, machine: Machine, costs?: MachineCosts):
   };
 }
 
-export default function MachinesSettings({ configuration, editable, onDirty, onSave, activeMachines, verified }: SectionEditorProps & {
+export default function MachinesSettings({ configuration, editable, onDirty, onSave, activeMachines, profileLabels, verified }: SectionEditorProps & {
   activeMachines: Record<string, Machine>;
+  profileLabels: Record<string, string>;
   verified: boolean;
 }) {
   const { catalogue, pricing } = configuration;
@@ -88,7 +89,7 @@ export default function MachinesSettings({ configuration, editable, onDirty, onS
 
   const profileNames = [...new Set(
     [...Object.values(activeMachines), ...Object.values(catalogue.machines)]
-      .flatMap(machine => machine.machine_profile ? [machine.machine_profile] : []),
+      .flatMap(machine => machine.machine_profile ? [machine.machine_profile] : []).concat(Object.keys(profileLabels)),
   )].sort();
   const costs = editor && Object.fromEntries(economicFields.map(([key]) => [
     key, readNumber(editor.costs[key], { positive: key === "lifetime_hours" }, key === "average_power_kw" ? -3 : 0),
@@ -216,12 +217,12 @@ export default function MachinesSettings({ configuration, editable, onDirty, onS
           {dimensions.map(([axis, label]) => <NumberField key={axis} label={label} unit="mm" value={editor.axes[axis]}
             rule={{ positive: true, maximum: 10000 }} showErrors={Boolean(error)}
             onChange={value => edit({ axes: { ...editor.axes, [axis]: value } })} />)}
-          <SettingsField label="Printer profile" hint="Use an existing configuration reference. Profile management is a separate step.">
+          <SettingsField label="Printer profile" hint="Use an existing configuration reference or an installed managed version.">
             {props => <select {...props} value={editor.machine.machine_profile ?? ""} onChange={event => edit({
               machine: { ...editor.machine, machine_profile: event.currentTarget.value || null, profile_ready: false, quoting_enabled: false },
             })}>
               <option value="">No profile</option>
-              {profileNames.map(name => <option key={name}>{name}</option>)}
+              {profileNames.map(name => <option key={name} value={name}>{profileLabels[name] ? `${profileLabels[name]} · ${name.slice(8, 16)}` : name}</option>)}
             </select>}
           </SettingsField>
         </div>

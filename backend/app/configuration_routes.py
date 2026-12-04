@@ -3,7 +3,7 @@
 import sqlite3
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import StringConstraints
 from starlette.concurrency import run_in_threadpool
 
@@ -45,12 +45,12 @@ class Rollback(NewDraft):
     revision_id: Identifier
 
 
-async def body(request, model):
+async def body(request, model, limit=MAX_REQUEST_BYTES):
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
         raise AdminDenied(415, "Configuration requests require JSON.")
     contents = bytearray()
     async for chunk in request.stream():
-        if len(contents) + len(chunk) > MAX_REQUEST_BYTES:
+        if len(contents) + len(chunk) > limit:
             raise AdminDenied(413, "Configuration request exceeds its size limit.")
         contents.extend(chunk)
     try:
@@ -64,7 +64,9 @@ def invoke(operation, *args):
         result = operation(*args)
         if result is None:
             return admin_response(status=204)
-        return admin_response(result.model_dump(mode="json"))
+        if isinstance(result, Response):
+            return result
+        return admin_response(result if isinstance(result, dict) else result.model_dump(mode="json"))
     except ConfigurationConflict as error:
         raise AdminDenied(409, str(error)) from None
     except ConfigurationInvalid as error:
@@ -89,6 +91,9 @@ def pagination(request, key, default, minimum, maximum):
 
 def configuration_router(store, require_session, require_mutation):
     router = APIRouter(prefix="/configuration", include_in_schema=False)
+    from app.profile_routes import profile_router
+
+    router.include_router(profile_router(store, require_session, require_mutation))
 
     def enabled():
         if store is None:

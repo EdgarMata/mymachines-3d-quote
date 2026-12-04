@@ -100,6 +100,10 @@ class FilamentProfile(SettingsModel):
     material_id: MaterialKey
 
 
+class ManagedFilamentProfile(FilamentProfile):
+    label: Label
+
+
 def strict_json(data):
     def unique(pairs):
         values = dict(pairs)
@@ -175,7 +179,16 @@ def available_filament_profiles(root):
     return choices
 
 
-def validate_configuration(config, *, production=False, expected=None, root=None):
+def profile_references(config):
+    catalogue = config.catalogue
+    return {
+        "printers": {machine.machine_profile for machine in catalogue.machines.values() if machine.machine_profile},
+        "processes": {quality.process_profile for quality in catalogue.qualities.values()},
+        "filaments": {material.filament_profile for material in catalogue.materials.values()},
+    }
+
+
+def validate_configuration(config, *, production=False, expected=None, root=None, loader=None):
     catalogue = config.catalogue
     if len(config.machine_order) != len(catalogue.machines) or set(config.machine_order) != set(catalogue.machines):
         raise ConfigurationInvalid("Machine order must contain each configured machine exactly once.")
@@ -187,20 +200,15 @@ def validate_configuration(config, *, production=False, expected=None, root=None
     except ValueError as exc:
         raise ConfigurationInvalid(str(exc)) from None
 
-    references = {
-        "printers": {machine.machine_profile for machine in catalogue.machines.values() if machine.machine_profile},
-        "processes": {quality.process_profile for quality in catalogue.qualities.values()},
-        "filaments": {material.filament_profile for material in catalogue.materials.values()},
-    }
     root = root if root is not None else PROJECT_ROOT / "profiles"
     profiles = {}
     bytes_by_key = {}
     size = 0
     try:
-        for category, names in references.items():
+        for category, names in profile_references(config).items():
             for name in sorted(names):
                 key = f"{category}/{name}"
-                data = profile_bytes(category, name, root)
+                data = loader(category, name) if loader is not None else profile_bytes(category, name, root)
                 size += len(data)
                 if size > MAX_BUNDLE_BYTES:
                     raise ConfigurationInvalid("The profile bundle exceeds its size limit.")

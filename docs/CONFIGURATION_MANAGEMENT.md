@@ -53,8 +53,10 @@ checks the configured nozzle, printer envelope and process layer height
 against the installed profile files. Catalogue names and labels can appear
 in public options. Keep their public text suitable for customers.
 
-The dedicated `configuration.sqlite3` uses SQLite schema version 1. Its main
-file has a 16 MiB page budget. Allow additional space for SQLite journals and
+The dedicated `configuration.sqlite3` uses SQLite schema version 1 for
+legacy profile references and a 16 MiB main-file page budget. Optional
+managed profile initialization upgrades it to version 2 with a 48 MiB
+page budget. See [Print profile management](PRINT_PROFILE_MANAGEMENT.md). Allow additional space for SQLite journals and
 consistent recovery. The store retains at most 128 revisions, 1,024 audit
 events and one current draft. A configuration document is limited to 64 KiB.
 A tracked profile file is limited to 256 KiB and the combined input bytes to
@@ -100,9 +102,10 @@ validation, discard, activation and rollback without copying draft contents.
 ## Runtime pinning and provenance
 
 The active pointer and immutable revision are read together. Managed requests
-validate the revision digest and read all referenced profile bytes from approved
-category directories by basename. The profile files must be regular files and
-symlinks are rejected at the approved directories and file entries.
+validate the revision digest and pin the exact bytes recorded in its manifest.
+Schema 1 reads files by basename from approved category directories and rejects
+symlinks at the directories and file entries. Schema 2 reads immutable
+content-addressed BLOBs and verifies the pinned engine and dependencies.
 The read bytes must match the activated manifest. Each operation pins those
 bytes with its commercial and catalogue models through the existing
 operation-local context. Slicing copies the pinned bytes into its owned
@@ -120,9 +123,11 @@ Persisted snapshots record the managed revision ID using the existing
 commercial schema-v3 foreign key, alongside the exact technical provenance.
 Legacy snapshots and receipt contracts remain readable. Switching revisions
 does not recalculate or rewrite persisted estimates or commercial events.
-The profile manifest binds files rather than storing profile contents in
-revision history. Future MM-011D work must qualify immutable profile bundles,
-compatibility and safe profile installation before offering profile editing.
+With managed profiles enabled, the same manifest resolves to the exact
+immutable application-owned bytes. Legacy profile references still resolve
+through the approved profile directory in schema 1. See
+[Print profile management](PRINT_PROFILE_MANAGEMENT.md) for initialization,
+qualification, immutable bundles and rollback.
 
 ## Rollback, import and export
 
@@ -140,8 +145,9 @@ absolute deployment paths, local audit metadata and private database files.
 Commercial price inputs are sensitive and require authenticated operator
 handling. A compatible import requires the approved profile bytes to be
 available locally and creates a draft. Saving a draft retains expectations
-for previously recorded profile references. New references are verified
-against the approved profile tree before activation.
+for previously recorded profile references. Schema 1 verifies files against
+the approved profile tree. Schema 2 verifies the stored bytes and requires
+calibration evidence for newly eligible profile combinations before activation.
 
 ## Administrative API
 
@@ -201,8 +207,8 @@ nozzle and the material and quality compatibility of ready machines.
 
 A new machine can be saved offline without a profile. Duplication copies
 technical inputs and costs and starts offline with readiness and quoting off.
-Printer profile selection is limited to references in the active configuration
-or draft. Keep retired machine records and disable them if needed.
+Printer profile selection includes the current configuration references and
+installed managed versions when enabled. Keep retired machine records and disable them if needed.
 
 Machine costs use EUR for purchase and residual values, hours for lifetime,
 EUR/h for maintenance, watts in the form for average operating power,
@@ -240,7 +246,7 @@ It divides expected cost by `1 − target margin` to obtain the selling
 price before applying the minimum order. A target margin is a share of the
 selling price. A markup is a share of cost.
 
-MM-011D owns versioned profile bundles, new printer profile references and
-managed profile installation. MM-011E will add typed integration and
+MM-011D adds [versioned profile bundles](PRINT_PROFILE_MANAGEMENT.md),
+protected installation and technical qualification. MM-011E will add typed integration and
 analytics settings. MM-011F will extend storage, security and audit operation.
 The existing release gates remain in the [roadmap](ROADMAP.md).

@@ -27,10 +27,9 @@ export default function MaterialsSettings({ configuration, editable, onDirty, on
 
   const newProfiles = profiles.filter(profile => !Object.hasOwn(catalogue.materials, profile.material_id));
   const canAdd = editable && newProfiles.length > 0 && Object.keys(catalogue.materials).length < 32;
-  const profileChoices = editor?.existingId
-    ? [...new Set([catalogue.materials[editor.existingId].filament_profile,
-      ...profiles.filter(profile => profile.material_id === editor.existingId).map(profile => profile.name)])]
-      .map(name => ({ name, material_id: editor.existingId }))
+  const profileChoices: FilamentProfile[] = editor?.existingId
+    ? [...new Map([{ name: catalogue.materials[editor.existingId].filament_profile, material_id: editor.existingId },
+      ...profiles.filter(profile => profile.material_id === editor.existingId)].map(profile => [profile.name, profile])).values()]
     : newProfiles;
   const availableQualities = (ids: string[]) => [...new Set(ids.filter(id => Object.hasOwn(catalogue.qualities, id)))];
   const selectionQualities = (id: string) => availableQualities(
@@ -169,7 +168,8 @@ export default function MaterialsSettings({ configuration, editable, onDirty, on
               onChange={event => edit({ material: { ...editor.material, filament_profile: event.currentTarget.value } })}>
               <option value="" disabled>Choose a profile</option>
               {profileChoices.map(profile => <option key={profile.name} value={profile.name}>
-                {editor.existingId ? profile.name : `${profile.material_id} · ${profile.name}`}
+                {editor.existingId ? "" : `${profile.material_id} · `}
+                {profile.label ? `${profile.label} · ${profile.name.slice(8, 16)}` : profile.name}
               </option>)}
             </select>}
           </SettingsField>

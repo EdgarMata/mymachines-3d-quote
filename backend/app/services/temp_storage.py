@@ -217,13 +217,13 @@ async def cleanup_lifecycle(project_root: Path):
         await asyncio.to_thread(cleaner.join)
 
 
-def slicer_environment(output_dir: Path) -> dict[str, str]:
+def slicer_environment(output_dir: Path, *, managed=False) -> dict[str, str]:
     """Keep slicer home, caches, logs and system-temp output inside its workspace."""
     paths = {
         "HOME": "home", "XDG_CONFIG_HOME": "config", "XDG_CACHE_HOME": "cache",
         "XDG_DATA_HOME": "data", "XDG_RUNTIME_DIR": "runtime", "TMPDIR": "system-tmp",
     }
-    environment = os.environ.copy()
+    environment = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"} if managed else os.environ.copy()
     for variable, name in paths.items():
         path = output_dir / name
         path.mkdir(mode=0o700)

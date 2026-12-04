@@ -36,6 +36,7 @@ class EstimateInputs:
     slicer: dict = field(default_factory=dict)
     revision_id: str | None = None
     profile_bundle: dict[str, bytes] | None = None
+    profile_engine: dict | None = None
 
     @classmethod
     def capture(cls):

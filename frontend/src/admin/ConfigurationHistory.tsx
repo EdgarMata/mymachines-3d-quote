@@ -45,13 +45,14 @@ function RevisionTable({ revisions, select, download, activeId, busy, dirty }: {
                 {revision.id === activeId && <span className="admin-status online">Active</span>}
                 <code title={revision.id}>{revision.id.slice(0, 12)}</code>
                 {revision.rollback_of && <small>Rollback of {revision.rollback_of.slice(0, 12)}</small>}
+                {revision.profiles_available === false && <small>Original profile contents unavailable</small>}
               </td>
               <td>{date(revision.activated_at)}</td>
               <td>{revision.actor}</td>
               <td>
                 <div className="configuration-actions">
                   <button type="button" disabled={busy} onClick={() => download(revision)}>Export</button>
-                  {revision.id !== activeId && <button type="button" disabled={busy || dirty}
+                  {revision.id !== activeId && <button type="button" disabled={busy || dirty || revision.profiles_available === false}
                     onClick={() => select(revision)}>Restore</button>}
                 </div>
               </td>

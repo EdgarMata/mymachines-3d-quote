@@ -5,6 +5,7 @@ import {
   machineIndicators, machineKey, moveMachine, pricingFieldValidation, quotingAvailable, readNumber, usableMachineOrder, validLabel,
   wattsFromKilowatts, withMachine, withMaterial,
 } from "../src/admin/configurationFields.ts";
+import { type ProfileVersion, associateProfile, profileTargets } from "../src/admin/profileConfiguration.ts";
 
 const machine: Machine = {
   label: "Synthetic machine", pricing_name: "Synthetic", nozzle_diameter_mm: 0.4,
@@ -65,8 +66,8 @@ test("machine availability combines profile readiness and operational flags", ()
   assert(!validLabel(" \n"));
 });
 
-test("catalogue edits preserve other sections and add their matching price records", () => {
-  const original: Configuration = {
+function configurationFixture(): Configuration {
+  return {
     schema_version: 1, integrations: { schema_version: 1 }, analytics: { schema_version: 1 }, storage: { schema_version: 1 },
     machine_order: ["first", "second"],
     catalogue: {
@@ -81,6 +82,10 @@ test("catalogue edits preserve other sections and add their matching price recor
       machines: { first: machineCosts, second: machineCosts }, materials: { PLA: { cost_per_kg_eur: 16 } },
     },
   };
+}
+
+test("catalogue edits preserve other sections and add their matching price records", () => {
+  const original = configurationFixture();
   const order = moveMachine(original.machine_order, "second", -1);
   assert.deepEqual(order, ["second", "first"]);
   assert.deepEqual(usableMachineOrder(["unknown", "constructor", "second", "second"], original.catalogue.machines), order);
@@ -101,4 +106,27 @@ test("catalogue edits preserve other sections and add their matching price recor
   assert.strictEqual(combined.catalogue.qualities, original.catalogue.qualities);
   assert.deepEqual(original.machine_order, ["first", "second"]);
   assert.equal(original.pricing.materials.PETG, undefined);
+});
+
+test("managed profile associations update only the selected draft catalogue entries", () => {
+  const original = configurationFixture();
+  const version: ProfileVersion = {
+    id: "synthetic", identity: "processes/standard.json", filename: "standard.json", name: "Synthetic profile",
+    category: "processes", reference: "managed-synthetic.json", sha256: "synthetic", size: 10,
+    metadata: { layer_height_mm: 0.28 }, verification: "structural", created_at: 1, actor: "administrator",
+    legacy: false, retired: false, revisions: [], test_count: 0,
+  };
+  const configured = associateProfile(original, version, "standard");
+  assert.equal(configured.catalogue.qualities.standard.process_profile, version.reference);
+  assert.equal(configured.catalogue.qualities.standard.layer_height_mm, 0.28);
+  assert.equal(configured.catalogue.default_quality, "standard");
+  assert.strictEqual(configured.pricing, original.pricing);
+  assert.strictEqual(configured.catalogue.machines, original.catalogue.machines);
+  const additional = associateProfile(configured, version, "synthetic", "Synthetic quality");
+  assert.equal(additional.catalogue.qualities.synthetic.label, "Synthetic quality");
+  assert.deepEqual(additional.catalogue.materials.PLA.qualities, ["standard"]);
+  const filament = { ...version, category: "filaments" as const, metadata: { material_id: "PLA" } };
+  assert.deepEqual(profileTargets(original, filament), [["PLA", "PLA"]]);
+  assert.throws(() => associateProfile(original, filament, "PETG"));
+  assert.throws(() => associateProfile(original, { ...version, retired: true }, "standard"));
 });

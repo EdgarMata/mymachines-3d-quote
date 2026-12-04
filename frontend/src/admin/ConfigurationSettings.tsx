@@ -5,9 +5,10 @@ import {
 import MachinesSettings from "./MachinesSettings";
 import MaterialsSettings from "./MaterialsSettings";
 import PricingSettings from "./PricingSettings";
+import PrintProfiles from "./PrintProfiles";
 import { FormError } from "./SettingsFields";
 
-export type SettingsSection = "machines" | "materials" | "pricing";
+export type SettingsSection = "machines" | "materials" | "pricing" | "print-profiles";
 export type SectionEditorProps = {
   configuration: Configuration;
   editable: boolean;
@@ -145,9 +146,14 @@ export default function ConfigurationSettings({ section, csrf, onUnsafeToLeave }
       </div>
     </section>
     {section === "machines" && <MachinesSettings key={editorKey} {...editorProps}
-      activeMachines={state.active_configuration.catalogue.machines} verified={!draft || draft.validated} />}
+      activeMachines={state.active_configuration.catalogue.machines} profileLabels={state.printer_profiles}
+      verified={!draft || draft.validated} />}
     {section === "materials" && <MaterialsSettings key={editorKey} {...editorProps}
       profiles={state.filament_profiles} />}
     {section === "pricing" && <PricingSettings key={editorKey} {...editorProps} />}
+    {section === "print-profiles" && (state.managed_profiles
+      ? <PrintProfiles key={editorKey} {...editorProps} csrf={csrf} draftToken={draft?.token} />
+      : <section className="admin-card"><h2>Managed profiles are disabled</h2>
+        <p>Profile installation requires an initialized private profile store.</p></section>)}
   </div>;
 }
