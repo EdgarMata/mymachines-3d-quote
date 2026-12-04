@@ -1,4 +1,4 @@
-"""One operation's immutable input bytes; no dynamic configuration activation."""
+"""Pin immutable configuration and profile inputs for a single operation."""
 
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -34,6 +34,8 @@ class EstimateInputs:
     commercial: object
     profiles: dict = field(default_factory=dict)
     slicer: dict = field(default_factory=dict)
+    revision_id: str | None = None
+    profile_bundle: dict[str, bytes] | None = None
 
     @classmethod
     def capture(cls):
@@ -44,7 +46,11 @@ class EstimateInputs:
         return cls(catalogue, get_commercial_config())
 
     def profile_copy(self, source, destination, kind):
-        contents = Path(source).read_bytes()
+        if self.profile_bundle is None:
+            contents = Path(source).read_bytes()
+        else:
+            directory = {"printer": "printers", "process": "processes", "filament": "filaments"}[kind]
+            contents = self.profile_bundle[f"{directory}/{Path(source).name}"]
         destination.write_bytes(contents)
         self.profiles[kind] = digest(contents)
         return destination
@@ -57,4 +63,5 @@ class EstimateInputs:
             "slicer": self.slicer,
             "technical_configuration_sha256": digest(self.catalogue_json.encode()),
             "profiles_sha256": self.profiles,
+            **({"managed_configuration_revision": self.revision_id} if self.revision_id else {}),
         }

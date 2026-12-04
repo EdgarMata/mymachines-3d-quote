@@ -94,25 +94,7 @@ def read_commercial_config(path: Path, *, production: bool = False) -> Commercia
             path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object,
             parse_constant=_invalid_constant,
         ))
-        if production and config.configuration_kind != "private":
-            raise CommercialConfigurationError("Production requires configuration_kind=private; demonstration configuration is disabled.")
-        catalogue = load_printing_config()
-        if set(config.machines) != set(catalogue["machines"]) or set(config.materials) != set(catalogue["materials"]):
-            raise CommercialConfigurationError("Commercial configuration must cover exactly the configured machines and materials.")
-        if not all(isinstance(machine.get("pricing_name"), str) and machine["pricing_name"].strip()
-                   for machine in catalogue["machines"].values()):
-            raise CommercialConfigurationError("Technical catalogue requires a public pricing_name for every machine.")
-        # Check actual unit-rate operations without inventing currency/size caps.
-        for machine in config.machines.values():
-            rates = (
-                max(machine.purchase_cost_eur - machine.residual_value_eur, 0) / machine.lifetime_hours,
-                machine.average_power_kw * config.energy.electricity_cost_per_kwh_eur,
-                machine.setup_minutes / 60 * config.labour.cost_per_hour_eur,
-                machine.postprocess_minutes_per_piece / 60 * config.labour.cost_per_hour_eur,
-            )
-            if not all(math.isfinite(rate) for rate in rates):
-                raise CommercialConfigurationError("Commercial configuration produces non-finite unit costs.")
-        return config
+        return validate_commercial_config(config, load_printing_config(), production=production)
     except CommercialConfigurationError:
         raise
     except OSError:
@@ -125,6 +107,27 @@ def read_commercial_config(path: Path, *, production: bool = False) -> Commercia
         raise CommercialConfigurationError(
             "Invalid or unreadable commercial configuration; check required fields, numeric types and units."
         ) from None
+
+
+def validate_commercial_config(config, catalogue, *, production=False):
+    if production and config.configuration_kind != "private":
+        raise CommercialConfigurationError("Production requires configuration_kind=private; demonstration configuration is disabled.")
+    if set(config.machines) != set(catalogue["machines"]) or set(config.materials) != set(catalogue["materials"]):
+        raise CommercialConfigurationError("Commercial configuration must cover exactly the configured machines and materials.")
+    if not all(isinstance(machine.get("pricing_name"), str) and machine["pricing_name"].strip()
+               for machine in catalogue["machines"].values()):
+        raise CommercialConfigurationError("Technical catalogue requires a public pricing_name for every machine.")
+    # Check actual unit-rate operations without inventing currency/size caps.
+    for machine in config.machines.values():
+        rates = (
+            max(machine.purchase_cost_eur - machine.residual_value_eur, 0) / machine.lifetime_hours,
+            machine.average_power_kw * config.energy.electricity_cost_per_kwh_eur,
+            machine.setup_minutes / 60 * config.labour.cost_per_hour_eur,
+            machine.postprocess_minutes_per_piece / 60 * config.labour.cost_per_hour_eur,
+        )
+        if not all(math.isfinite(rate) for rate in rates):
+            raise CommercialConfigurationError("Commercial configuration produces non-finite unit costs.")
+    return config
 
 
 @lru_cache(maxsize=1)

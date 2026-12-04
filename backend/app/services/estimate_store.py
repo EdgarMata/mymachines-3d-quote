@@ -147,6 +147,8 @@ class EstimateStore:
         if len(encoded.encode()) > MAX_PAYLOAD_BYTES:
             raise ValueError("Snapshot exceeds its payload budget.")
         private_digest = digest(canonical_json(inputs.commercial.model_dump(mode="json")).encode())
+        if inputs.revision_id:
+            private_digest = digest(f"managed:{inputs.revision_id}:{private_digest}".encode())
         reference, token = uuid.uuid4().hex, secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(token.encode()).hexdigest()
         with self.connect() as connection:
@@ -156,7 +158,7 @@ class EstimateStore:
                 if connection.execute("SELECT COUNT(*) FROM estimate_snapshots").fetchone()[0] >= self.settings.max_snapshots:
                     raise ValueError("Snapshot capacity reached.")
                 connection.execute("INSERT OR IGNORE INTO configuration_revisions VALUES (?, ?)",
-                                   (uuid.uuid4().hex, private_digest))
+                                   (inputs.revision_id or uuid.uuid4().hex, private_digest))
                 revision = connection.execute("SELECT id FROM configuration_revisions WHERE private_digest=?",
                                               (private_digest,)).fetchone()[0]
                 connection.execute("INSERT INTO estimate_snapshots VALUES (?, ?, ?, ?, ?, ?)",

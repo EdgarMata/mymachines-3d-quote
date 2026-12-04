@@ -45,8 +45,8 @@ entry points separately. Both areas use the same origin and the existing
 
 The dashboard reports whether the quotation API responded and the effective
 availability of commercial form and measurement previews. Estimate counts, CRM
-counts, worker health and the active coherent revision display unavailable
-states pending their respective backend contracts. Each later section describes
+counts and worker health display unavailable states pending their respective
+backend contracts. Each later section describes
 its purpose. Private reporting will use the
 [version 1 analytics report contract](COMMERCIAL_ANALYTICS.md#private-reporting).
 
@@ -152,14 +152,13 @@ remain future security work.
 
 ## Configuration architecture and remaining stages
 
-The versioned administrative credential database is separate from application
-configuration. MM-011B will define a single coherent revision model for mutable
-settings. A complete validated revision should be activated atomically so a
-quotation pins one revision from input validation through pricing and recorded
-provenance. Prior revisions should remain usable for review and rollback. Use
-existing commercial and technical validation and keep credentials outside
-revisions, exports and audit payloads. MM-011B requires persistent
-configuration history covering revision creation, activation and rollback.
+The administrative credential database is separate from application
+configuration. Configuration History provides an authenticated JSON draft
+editor, validation, comparison, activation, rollback, import and export.
+The dashboard shows active revision metadata when management is enabled.
+Pricing and technical settings share a coherent revision. See
+[Configuration management](CONFIGURATION_MANAGEMENT.md) for private bootstrap,
+storage, provenance and API behavior.
 
 | Stage | Scope |
 | --- | --- |

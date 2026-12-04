@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import AppearanceSelector from "../components/AppearanceSelector";
+import ConfigurationHistory, { type ConfigurationRevision } from "./ConfigurationHistory";
 import "./admin.css";
 
 const sections = [
@@ -48,7 +49,10 @@ function Navigation({ path }: { path: string }) {
   );
 }
 
-function Dashboard({ dashboard }: { dashboard: DashboardData | null }) {
+function Dashboard({ dashboard, revision }: {
+  dashboard: DashboardData | null;
+  revision: ConfigurationRevision | null;
+}) {
   return (
     <>
       <dl className="admin-summary">
@@ -76,7 +80,9 @@ function Dashboard({ dashboard }: { dashboard: DashboardData | null }) {
         </section>
         <section className="admin-card">
           <h2>Active configuration revision</h2>
-          <p>Unavailable. Revision management is pending.</p>
+          {revision ? (
+            <p><a href="/admin/configuration-history">{revision.description || revision.id.slice(0, 12)}</a></p>
+          ) : <p>Unavailable.</p>}
         </section>
         <section className="admin-card">
           <h2>Commercial feature availability</h2>
@@ -104,6 +110,7 @@ export default function Admin() {
   const [state, setState] = useState<AdminState>("checking");
   const [csrf, setCsrf] = useState<string | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [revision, setRevision] = useState<ConfigurationRevision | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const passwordInput = useRef<HTMLInputElement>(null);
@@ -146,6 +153,9 @@ export default function Admin() {
       }
     }
     void loadDashboard();
+    void fetch(`${api}/configuration/active`, { signal: controller.signal }).then(async response => {
+      if (response.ok && !controller.signal.aborted) setRevision(await response.json());
+    }).catch(() => { /* The card keeps its unavailable state. */ });
     return () => controller.abort();
   }, [csrf, section]);
 
@@ -194,6 +204,7 @@ export default function Admin() {
       if (response.ok || response.status === 401 || response.status === 404) {
         setCsrf(null);
         setDashboard(null);
+        setRevision(null);
         setState(response.status === 404 ? "disabled" : "sign-in");
       } else {
         setFeedback("Sign-out failed. Try again.");
@@ -237,7 +248,8 @@ export default function Admin() {
             <h1>{section?.title ?? "Page unavailable"}</h1>
             {section && <p className="admin-description">{section.purpose}</p>}
             {feedback && <p className="admin-error" role="alert">{feedback}</p>}
-            {section?.path === "/admin" ? <Dashboard dashboard={dashboard} /> : (
+            {section?.path === "/admin" ? <Dashboard dashboard={dashboard} revision={revision} />
+              : section?.path === "/admin/configuration-history" && csrf ? <ConfigurationHistory csrf={csrf} /> : (
               <section className="admin-card">
                 <h2>{section ? "Planned functionality" : "Unknown administration section"}</h2>
                 {section

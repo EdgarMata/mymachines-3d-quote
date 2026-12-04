@@ -1,5 +1,37 @@
 # Project status — 2026-12-04
 
+## MM-011B — versioned configuration management
+
+- Implemented explicit JSON bootstrap, an optional private revision store,
+  optimistic drafts, atomic activation, immutable history, audited rollback
+  and protected import/export. Administration exposes a bounded JSON editor
+  and active revision information. Management defaults to disabled.
+- Managed estimates pin one active pricing and catalogue revision and the
+  verified profile bytes. The commercial schema stays at version 3 and
+  preserved estimates retain their recorded values and provenance.
+- Nine management tests passed on a named Docker volume, including real
+  OrcaSlicer prices of EUR 10.00 during activation, EUR 27.25 for the next
+  estimate, and EUR 10.00 after rollback. The historical estimate stayed
+  unchanged. The managed active pointer and rollback provenance survived
+  backend container recreation.
+- Local regression checks passed 120 backend tests, all 27 restricted worker
+  tests, all 17 frontend tests and the production frontend build. Chromium
+  exercised draft editing, validation, comparison, activation and rollback
+  through the authenticated interface. Light and Dark previews use synthetic
+  values and are kept outside Git.
+- The complete Docker configuration-isolation, HTTP contracts and price
+  rollback check passed before final review, including all 11 Nginx tests.
+- Final review enabled recursive triggers on configuration-store connections
+  so SQLite replacement writes also enforce revision and audit immutability.
+  The rebuilt backend passed 22 management and administration tests on a
+  named Docker volume, including the replacement regression and real
+  OrcaSlicer activation and rollback. The Docker context check admitted the
+  required build inputs and excluded all 28 private canaries.
+- Production qualification remains pending. MM-011C can build dedicated
+  forms on the draft API. MM-011D owns immutable profile bundle management.
+  Existing public release, dependency security and SQLite contention gates
+  remain in force. [Configuration management](CONFIGURATION_MANAGEMENT.md)
+
 ## MM-011A — administration and shared appearance validated locally
 
 - CI run `47315483314` failed to compile the frontend on AMD64 and ARM64

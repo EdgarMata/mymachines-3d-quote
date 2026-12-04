@@ -62,7 +62,8 @@ estimates alongside MyMachines lead generation.
 - **MM-011A:** Shared appearance, protected navigation, single-operator
   authentication and the dashboard foundation.
 - **MM-011B:** Immutable coherent revisions, private storage, atomic activation
-  and persistent configuration audit history.
+  and persistent configuration audit history. See
+  [Configuration management](CONFIGURATION_MANAGEMENT.md).
 - **MM-011C:** Machines, Materials and Pricing.
 - **MM-011D:** Print Profiles.
 - **MM-011E:** Integrations, analytics reporting and approved campaign management.

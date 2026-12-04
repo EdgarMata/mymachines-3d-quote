@@ -1,0 +1,196 @@
+# Versioned configuration management
+
+MM-011B manages pricing and printing inputs together. The backend reads a single
+active revision before each managed options, analysis or estimate operation.
+SQLite provides a durable pointer and serializes activation across API processes
+on the same local volume. The existing JSON installation remains the default.
+
+## Operator bootstrap
+
+Set `CONFIGURATION_STORAGE_DIR` to an absolute, owner-only directory outside
+application and public roots. Give it a parent that already exists. Keep it
+separate from `ADMIN_STORAGE_DIR`, `COMMERCIAL_STORAGE_DIR` and
+`COMMERCIAL_ANALYTICS_STORAGE_DIR`. Run as the OS account that owns and will
+open the store. Supply the same legacy pricing file, catalogue, profile tree
+and OrcaSlicer settings used by the existing installation.
+
+```sh
+python -m app.configuration_operator bootstrap
+```
+
+Bootstrap loads the effective legacy pricing and catalogue, retains machine
+selection order, checks the approved profile files and checks that every
+previously enabled printer uses identical profile bytes. If a legacy deployment
+uses a different external printer profile, qualify its installation in the
+approved profile tree before retrying. Production bootstrap requires the same
+explicit external private pricing JSON as legacy startup. Demonstration pricing
+is available only in development. A second bootstrap leaves the existing
+revision intact.
+
+After bootstrap and approval, set `CONFIGURATION_MANAGEMENT_ENABLED=true`
+for the backend process. Upgrading the code leaves JSON mode active by default.
+An invalid or missing storage directory setting prevents startup when
+management is enabled. With valid settings, an uninitialized, corrupt or
+incompatible store fails closed on configuration-dependent requests. Its
+health endpoint and the private administration remain available for diagnosis.
+Later revision activations require no backend restart. Apply deployment
+changes only within the approved rollout process.
+
+## Configuration and storage schemas
+
+The revision document has `schema_version: 1`. Its `pricing` field uses the
+existing commercial pricing schema. `catalogue` holds the printing defaults,
+machines, availability, materials, qualities and profile basenames.
+`machine_order` explicitly records selection priority when the default printer
+does not fit. The `integrations`, `analytics` and `storage` sections each
+contain only `schema_version: 1` for expansion in later milestones.
+
+Validations cover exact pricing coverage for machines and materials, finite
+rates and positive technical dimensions, valid defaults, unique material
+quality references, and the required printer profiles for enabled machines.
+Ready machines must have compatible process and filament profiles. The verifier
+checks the configured nozzle, printer envelope and process layer height
+against the installed profile files. Catalogue names and labels can appear
+in public options. Keep their public text suitable for customers.
+
+The dedicated `configuration.sqlite3` uses SQLite schema version 1. Its main
+file has a 16 MiB page budget. Allow additional space for SQLite journals and
+consistent recovery. The store retains at most 128 revisions, 1,024 audit
+events and one current draft. A configuration document is limited to 64 KiB.
+A tracked profile file is limited to 256 KiB and the combined input bytes to
+2 MiB. Capacity failure rolls back the operation. Historical revisions and
+audit records are retained, so capacity exhaustion requires an approved
+archival or schema evolution procedure in a future milestone.
+
+Deployment flags, runtime paths, credentials, administrator authentication,
+commercial delivery and analytics data use their existing separate boundaries.
+The revision engine never consumes changes to the reserved sections as feature
+switches.
+
+## Draft and activation lifecycle
+
+1. Create a draft from the current revision or import a portable document.
+2. Save the draft with its current optimistic token. Each successful edit
+   invalidates the validation state and gives the draft a new token.
+3. Validate the entire document against the current profile files and compare
+   it with the active revision. Validation records the verified fingerprints
+   against the saved draft token.
+4. Explicitly activate the validated draft. The backend revalidates the
+   document and fingerprints, then acquires the SQLite write lock and rechecks
+   both the active source revision and draft token inside the transaction.
+5. The transaction inserts an immutable revision, moves the single active
+   pointer, appends the audit event and consumes the draft. A failed operation
+   rolls back all those changes.
+
+The first successful activation wins when two sessions submit the same draft.
+A stale request receives HTTP 409. A draft based on a superseded revision can
+be discarded explicitly. Short contention retries apply only before a write
+transaction, using the existing SQLite busy policy. Validation and profile
+reads stay outside the write transaction.
+
+Store connections enforce the revision and audit triggers for updates,
+deletions and SQLite replacement writes. Each activation records an opaque
+revision ID, canonical document and profile digest, description,
+creation and activation timestamps, operator role and
+source revision. Bootstrap records the private operator role. The current
+single-administrator foundation gives browser mutations one administrator
+identity. Persistent audit entries record draft creation, import, editing,
+validation, discard, activation and rollback without copying draft contents.
+
+## Runtime pinning and provenance
+
+The active pointer and immutable revision are read together. Managed requests
+validate the revision digest and read all referenced profile bytes from approved
+category directories by basename. The profile files must be regular files and
+symlinks are rejected at the approved directories and file entries.
+The read bytes must match the activated manifest. Each operation pins those
+bytes with its commercial and catalogue models through the existing
+operation-local context. Slicing copies the pinned bytes into its owned
+temporary workspace and records the exact source and runtime fingerprints.
+Activation during a quote only changes later operations.
+
+Options, analysis and estimation each pin their own revision. Estimation
+revalidates selections and computes machine compatibility again, so a change
+after analysis cannot admit an obsolete selection. A customer with obsolete
+options may need to reload the quote page. Profile changes or a missing store
+produce a controlled unavailable response. The public API continues to
+return its existing allowlisted quotation and capability fields.
+
+Persisted snapshots record the managed revision ID using the existing
+commercial schema-v3 foreign key, alongside the exact technical provenance.
+Legacy snapshots and receipt contracts remain readable. Switching revisions
+does not recalculate or rewrite persisted estimates or commercial events.
+The profile manifest binds files rather than storing profile contents in
+revision history. Future MM-011D work must qualify immutable profile bundles,
+compatibility and safe profile installation before offering profile editing.
+
+## Rollback, import and export
+
+A rollback validates the selected historical document against the current
+supported schema and exact available profile bytes. It creates a new revision
+with the selected document and a reference to the original revision.
+The active source ID is checked in the write transaction. Intervening revisions
+and audit entries remain available. A profile mismatch or stale source leaves
+the current pointer intact.
+
+The portable JSON envelope contains `format_version: 1`, `configuration`
+and `profile_hashes`. Manifest keys are relative, such as
+`processes/standard.json`. Export excludes credentials, customer records,
+absolute deployment paths, local audit metadata and private database files.
+Commercial price inputs are sensitive and require authenticated operator
+handling. A compatible import requires the approved profile bytes to be
+available locally and creates a draft. Saving a draft retains expectations
+for previously recorded profile references. New references are verified
+against the approved profile tree before activation.
+
+## Administrative API
+
+Routes are under `/api/admin/configuration` in the browser. The backend
+applies the existing session dependency on reads and the exact trusted origin
+and CSRF dependency on mutations. Responses use `Cache-Control: no-store`.
+JSON request bodies are limited to 128 KiB and duplicate keys, unknown
+fields and invalid versions are rejected. The existing Nginx API rate limits
+also apply to rapid sequences of administration requests. Reload the current
+state after a limit response before deciding whether to repeat a mutation.
+
+| Method and suffix | Operation |
+| --- | --- |
+| GET root and `/active` | Active revision and draft, or active metadata only |
+| GET `/compare?draft=…` | Compare a saved draft token with its active baseline |
+| GET `/history` | Revision and audit history with separate bounded offsets and page size |
+| GET `/export?revision=…` | Export a selected revision or the active revision when omitted |
+| POST `/draft`, PUT `/draft` | Create from `active_id`, or update with the current `token` |
+| POST `/validate`, `/activate`, `/discard` | Act on a saved draft `token` |
+| POST `/import` | Create a draft from a versioned `document` and `active_id` |
+| POST `/rollback` | Restore `revision_id` with expected `active_id` |
+
+## Deployment and next milestones
+
+Before an approved activation, qualify the authenticated HTTPS ingress,
+private volume access, restart and backup recovery, storage headroom, profile
+availability and concurrent quotation and activation on the actual volume.
+Keep consistent private backups of the SQLite database and profile tree.
+Restrict read access to exported pricing files and maintain separate session,
+commercial and analytics backups. An installation restore must verify that
+the active revision and approved profile fingerprints match before reopening
+ingress.
+
+## Reuse in MM-011C
+
+The Machines, Materials and Pricing forms can use the existing administration
+layout in `Admin.tsx` and the draft state, request helper and conflict handling
+in `ConfigurationHistory.tsx`. Machines edit `catalogue.machines` and
+`machine_order`; materials edit `catalogue.materials` and their pricing
+records; pricing edits the `pricing` section. Related catalogue and pricing
+changes should be submitted as one complete draft.
+
+Reuse `Configuration`, `Catalogue`, `Machine`, `Material` and
+`CommercialConfig` as the authoritative models. Read the shared `DraftInfo`
+from `GET /configuration`, then send the complete configuration and current
+optimistic token to `PUT /configuration/draft`. Reload on HTTP 409. All forms
+share the existing comparison, validation and activation endpoints and
+revision store.
+
+MM-011D owns versioned profile bundles. MM-011E will add typed integration and
+analytics settings. MM-011F will extend storage, security and audit operation.
+The existing release gates remain in the [roadmap](ROADMAP.md).

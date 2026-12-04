@@ -206,17 +206,18 @@ def slice_stl(
     stl_path = Path(stl_path).resolve()
     material, quality = validate_printing_options(material, quality)
 
-    if machine_id not in ORCA_PRINTER_PROFILES:
-        raise ValueError(
-            f"No OrcaSlicer profile configured for machine: {machine_id}"
-        )
-
-    printer_profile = ORCA_PRINTER_PROFILES[machine_id]
-
-    if not printer_profile.is_file():
-        raise FileNotFoundError(
-            f"Printer profile not found: {printer_profile}"
-        )
+    inputs = current_inputs.get()
+    if inputs is not None and inputs.profile_bundle is not None:
+        machine = json.loads(inputs.catalogue_json)["machines"][machine_id]
+        if not (machine["quoting_enabled"] and machine["profile_ready"] and machine["operational"]):
+            raise ValueError("Machine is unavailable for automatic slicing.")
+        printer_profile = PROJECT_ROOT / "profiles" / "printers" / machine["machine_profile"]
+    else:
+        if machine_id not in ORCA_PRINTER_PROFILES:
+            raise ValueError(f"No OrcaSlicer profile configured for machine: {machine_id}")
+        printer_profile = ORCA_PRINTER_PROFILES[machine_id]
+        if not printer_profile.is_file():
+            raise FileNotFoundError(f"Printer profile not found: {printer_profile}")
 
     filament_profile = get_filament_profile(
         material
@@ -234,7 +235,6 @@ def slice_stl(
     with workspace(PROJECT_ROOT, "slicer", directory_factory=tempfile.TemporaryDirectory) as tmp_dir:
         output_dir = Path(tmp_dir)
 
-        inputs = current_inputs.get()
         if inputs is not None:
             printer_profile = inputs.profile_copy(printer_profile, output_dir / "printer.json", "printer")
             process_profile = inputs.profile_copy(process_profile, output_dir / "process.json", "process")

@@ -1,8 +1,9 @@
 import os
 import tempfile
+import sqlite3
 import re
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 
 from fastapi import APIRouter, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
@@ -38,6 +39,7 @@ from app.services.input_validation import (
 from app.services.machine_selector import select_machine
 from app.services.pricing import calculate_pricing, load_pricing_config
 from app.services.commercial_config import get_commercial_config
+from app.services.configuration_store import configured_store
 from app.services.commercial_features import load_commercial_features
 from app.services import commercial_analytics
 from app.services.campaign_attribution import campaign_from_headers
@@ -58,8 +60,10 @@ async def lifespan(app):
 
 api_settings = load_api_settings()
 commercial_features = load_commercial_features()
-# Validate and freeze the commercial snapshot before serving any HTTP request.
-get_commercial_config()
+configuration_store = configured_store(api_settings.environment)
+# Preserve startup validation for JSON-only installations.
+if configuration_store is None:
+    get_commercial_config()
 legacy = APIRouter()
 app = FastAPI(
     title="MyMachines 3D Quote API",
@@ -74,6 +78,7 @@ app.add_exception_handler(AdminDenied, denied_response)
 app.include_router(admin_router(
     load_admin_settings(api_settings.environment),
     lambda: public_options(commercial_features),
+    configuration=configuration_store,
 ))
 app.add_exception_handler(RequestValidationError, validation_error)
 app.add_exception_handler(ResponseValidationError, response_error)
@@ -217,9 +222,32 @@ async def manufacturing_request(request: Request, response: Response):
         response.headers["Cache-Control"] = "no-store"
         return await run_processing(request, store_lead, request, commercial_features, "manufacturing_quote", data, token, key, contents)
 
+def pin_configuration():
+    try:
+        return configuration_store.pin()
+    except (OSError, sqlite3.Error, ValueError, TypeError, KeyError, RecursionError):
+        raise HTTPException(503, "The server is busy. Please try again shortly.") from None
+
+
+@contextmanager
+def managed_inputs():
+    if configuration_store is None:
+        yield None
+        return
+    inputs = pin_configuration()
+    token = current_inputs.set(inputs)
+    try:
+        yield inputs
+    finally:
+        current_inputs.reset(token)
+
+
 @app.get("/options", response_model=OptionsResponse)
-def get_options():
-    config = load_printing_config()
+def get_options(response: Response):
+    with managed_inputs() as inputs:
+        config = load_printing_config()
+    if inputs is not None:
+        response.headers["Cache-Control"] = "no-store"
 
     materials = {}
 
@@ -301,7 +329,16 @@ async def slice_model(request: Request, file: UploadFile = File(...)):
 
 
 def _slice_model(filename, contents):
-    validate_printing_options("PLA", "standard")
+    with managed_inputs() as inputs:
+        if inputs is None:
+            return _slice_with_configuration(filename, contents)
+        catalogue = load_printing_config()
+        return _slice_with_configuration(filename, contents, catalogue["default_material"],
+                                         catalogue["default_quality"], catalogue["default_machine"])
+
+
+def _slice_with_configuration(filename, contents, material="PLA", quality="standard", machine_id="prusa_mk3s_04"):
+    validate_printing_options(material, quality)
     load_validated_stl(contents)
 
     try:
@@ -311,7 +348,8 @@ def _slice_model(filename, contents):
             stl_path = tmp_path / "original.stl"
             stl_path.write_bytes(contents)
 
-            result = slice_stl(stl_path)
+            result = (slice_stl(stl_path) if configuration_store is None
+                      else slice_stl(stl_path, material=material, quality=quality, machine_id=machine_id))
 
     except (InputValidationError, SlicerTimeoutError):
         raise
@@ -347,6 +385,11 @@ async def analyze_model(
 
 
 def _analyze_model(filename, contents, rotation_x, rotation_y, rotation_z):
+    with managed_inputs():
+        return _analyze_with_configuration(filename, contents, rotation_x, rotation_y, rotation_z)
+
+
+def _analyze_with_configuration(filename, contents, rotation_x, rotation_y, rotation_z):
     mesh = load_validated_stl(contents)
 
     try:
@@ -437,6 +480,9 @@ async def estimate_model(
         validate_quantity(quantity)
         validate_rotations(rotation_x, rotation_y, rotation_z)
         filename, contents = await validate_stl_upload(file)
+        if configuration_store is not None:
+            material = material if "material" in request.query_params else None
+            quality = quality if "quality" in request.query_params else None
         args = (filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z)
         if campaign:
             args += (campaign,)
@@ -453,15 +499,21 @@ async def estimate_model(
 
 def _estimate_model(filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z, campaign=None):
     inputs = None
-    if commercial_features.lead_capture:
+    if configuration_store is not None:
+        inputs = pin_configuration()
+    elif commercial_features.lead_capture:
         try:
             inputs = EstimateInputs.capture()
         except Exception:
             unavailable()
     token = current_inputs.set(inputs)
     try:
+        if material is None or quality is None:
+            defaults = load_printing_config()
+            material = defaults["default_material"] if material is None else material
+            quality = defaults["default_quality"] if quality is None else quality
         result = _calculate_estimate(filename, contents, quantity, material, quality, rotation_x, rotation_y, rotation_z)
-        if inputs is not None and result["status"] == "estimated":
+        if commercial_features.lead_capture and inputs is not None and result["status"] == "estimated":
             try:
                 store = EstimateStore(commercial_features)
                 result["commercial"] = store.save(result, contents, inputs, campaign=campaign)

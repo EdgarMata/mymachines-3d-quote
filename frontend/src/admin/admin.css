@@ -214,3 +214,55 @@
   .admin-card { padding: var(--mm-space-medium); }
   .admin-summary { gap: var(--mm-space-small); }
 }
+
+.configuration-stack, .configuration-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mm-space-medium);
+}
+.configuration-stack .admin-card { min-width: 0; }
+.configuration-id { display: inline-block; margin-top: var(--mm-space-small); overflow-wrap: anywhere; }
+.configuration-editor { gap: var(--mm-space-small); margin-top: var(--mm-space-medium); }
+
+.configuration-editor input, .configuration-editor textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-radius-small);
+  background: var(--mm-surface-subtle);
+  color: var(--mm-text);
+  font: inherit;
+}
+
+.configuration-editor textarea { font-family: monospace; resize: vertical; }
+.configuration-actions { display: flex; flex-wrap: wrap; gap: var(--mm-space-small); }
+.admin-card > .configuration-actions, .configuration-comparison {
+  margin-top: var(--mm-space-medium);
+}
+
+.configuration-actions button {
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1px solid var(--mm-border);
+  border-radius: var(--mm-radius-control);
+  background: var(--mm-surface);
+  color: var(--mm-accent);
+  font: inherit;
+  font-size: var(--mm-font-small);
+  cursor: pointer;
+}
+
+.configuration-actions button:hover:not(:disabled) { background: var(--mm-surface-interactive); }
+.configuration-actions button:disabled { opacity: .6; cursor: default; }
+.configuration-file { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--mm-font-small); }
+.configuration-file input { max-width: 100%; }
+
+.configuration-table { overflow-x: auto; }
+.configuration-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.configuration-table caption { text-align: left; color: var(--mm-muted); margin-bottom: var(--mm-space-small); }
+.configuration-table td, .configuration-table th { padding: 8px; border-bottom: 1px solid var(--mm-border-subtle); }
+.configuration-table td code, .configuration-table td small { display: block; overflow-wrap: anywhere; }
+.configuration-table td .admin-status { margin-left: var(--mm-space-small); }
+.configuration-audit { padding-left: 1.25rem; }
+.configuration-audit li { margin-bottom: var(--mm-space-small); }
+.configuration-audit code { margin-left: var(--mm-space-small); }

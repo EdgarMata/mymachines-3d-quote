@@ -1,0 +1,226 @@
+"""Strict, versioned configuration documents and approved profile verification."""
+
+import json
+import math
+import os
+import stat
+from typing import Annotated
+
+from pydantic import Field, StringConstraints
+
+from app.services.commercial_config import CommercialConfig, SettingsModel, validate_commercial_config
+from app.services.estimate_inputs import digest
+from app.services.printing_config import PROJECT_ROOT
+
+MAX_DOCUMENT_BYTES = 64 * 1024
+MAX_PROFILE_BYTES = 256 * 1024
+MAX_BUNDLE_BYTES = 2 * 1024 * 1024
+MachineKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,47}$")]
+MaterialKey = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]{0,47}$")]
+ProfileName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.json$")]
+Label = Annotated[str, StringConstraints(min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")]
+ProfileKey = Annotated[str, StringConstraints(pattern=r"^(printers|processes|filaments)/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.json$")]
+ProfileHash = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+Version = Annotated[int, Field(ge=1, le=1)]
+
+
+class ConfigurationInvalid(ValueError):
+    """Fixed validation diagnostics safe to show to an authenticated operator."""
+
+
+class ReservedSection(SettingsModel):
+    schema_version: Version
+
+
+class Volume(SettingsModel):
+    x: float = Field(gt=0, le=10000)
+    y: float = Field(gt=0, le=10000)
+    z: float = Field(gt=0, le=10000)
+
+
+class Machine(SettingsModel):
+    label: Label
+    pricing_name: Label
+    nozzle_diameter_mm: float = Field(gt=0, le=10)
+    build_volume_mm: Volume
+    machine_profile: ProfileName | None = None
+    quoting_enabled: bool
+    profile_ready: bool
+    operational: bool
+
+
+class Material(SettingsModel):
+    label: Label
+    filament_profile: ProfileName
+    qualities: list[MachineKey] = Field(min_length=1, max_length=32)
+
+
+class Quality(SettingsModel):
+    label: Label
+    layer_height_mm: float = Field(gt=0, le=10)
+    process_profile: ProfileName
+
+
+class Catalogue(SettingsModel):
+    default_machine: MachineKey
+    default_material: MaterialKey
+    default_quality: MachineKey
+    machines: dict[MachineKey, Machine] = Field(min_length=1, max_length=32)
+    materials: dict[MaterialKey, Material] = Field(min_length=1, max_length=32)
+    qualities: dict[MachineKey, Quality] = Field(min_length=1, max_length=32)
+
+
+class Configuration(SettingsModel):
+    schema_version: Version
+    pricing: CommercialConfig
+    catalogue: Catalogue
+    machine_order: list[MachineKey] = Field(min_length=1, max_length=32)
+    integrations: ReservedSection
+    analytics: ReservedSection
+    storage: ReservedSection
+
+    def ordered_catalogue(self):
+        data = self.catalogue.model_dump(mode="json", exclude_none=True)
+        data["machines"] = {key: data["machines"][key] for key in self.machine_order}
+        return data
+
+
+class ConfigurationExport(SettingsModel):
+    format_version: Version
+    configuration: Configuration
+    profile_hashes: dict[ProfileKey, ProfileHash] = Field(max_length=96)
+
+
+def strict_json(data):
+    def unique(pairs):
+        values = dict(pairs)
+        if len(pairs) != len(values):
+            raise ConfigurationInvalid("Duplicate JSON fields are unsupported.")
+        return values
+
+    def invalid(_):
+        raise ConfigurationInvalid("JSON numbers must be finite.")
+
+    return json.loads(data, object_pairs_hook=unique, parse_constant=invalid)
+
+
+def profile_bytes(category, name, root):
+    # The strict name type admits basenames only. Pin the approved directories
+    # and open the final regular file without following symlinks.
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    base = os.open(root, directory_flags)
+    try:
+        directory = os.open(category, directory_flags, dir_fd=base)
+        try:
+            descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+            with os.fdopen(descriptor, "rb") as stream:
+                info = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_PROFILE_BYTES:
+                    raise ConfigurationInvalid("A profile is invalid or exceeds its size limit.")
+                data = stream.read(MAX_PROFILE_BYTES + 1)
+                if len(data) > MAX_PROFILE_BYTES:
+                    raise ConfigurationInvalid("A profile exceeds its size limit.")
+                return data
+        finally:
+            os.close(directory)
+    finally:
+        os.close(base)
+
+
+def validate_configuration(config, *, production=False, expected=None, root=None):
+    catalogue = config.catalogue
+    if len(config.machine_order) != len(catalogue.machines) or set(config.machine_order) != set(catalogue.machines):
+        raise ConfigurationInvalid("Machine order must contain each configured machine exactly once.")
+    if (catalogue.default_machine not in catalogue.machines or catalogue.default_material not in catalogue.materials
+            or catalogue.default_quality not in catalogue.materials[catalogue.default_material].qualities):
+        raise ConfigurationInvalid("The default machine, material and quality must form valid catalogue selections.")
+    try:
+        validate_commercial_config(config.pricing, config.ordered_catalogue(), production=production)
+    except ValueError as exc:
+        raise ConfigurationInvalid(str(exc)) from None
+
+    references = {
+        "printers": {machine.machine_profile for machine in catalogue.machines.values() if machine.machine_profile},
+        "processes": {quality.process_profile for quality in catalogue.qualities.values()},
+        "filaments": {material.filament_profile for material in catalogue.materials.values()},
+    }
+    root = root if root is not None else PROJECT_ROOT / "profiles"
+    profiles = {}
+    bytes_by_key = {}
+    size = 0
+    try:
+        for category, names in references.items():
+            for name in sorted(names):
+                key = f"{category}/{name}"
+                data = profile_bytes(category, name, root)
+                size += len(data)
+                if size > MAX_BUNDLE_BYTES:
+                    raise ConfigurationInvalid("The profile bundle exceeds its size limit.")
+                profile = strict_json(data)
+                if not isinstance(profile, dict):
+                    raise ConfigurationInvalid("A referenced profile has an invalid JSON schema.")
+                profiles[key] = profile
+                bytes_by_key[key] = data
+    except ConfigurationInvalid:
+        raise
+    except (OSError, ValueError, RecursionError):
+        raise ConfigurationInvalid("An approved profile is missing, unreadable or malformed.") from None
+
+    for material_id, material in catalogue.materials.items():
+        if len(set(material.qualities)) != len(material.qualities) or not set(material.qualities) <= catalogue.qualities.keys():
+            raise ConfigurationInvalid("Material quality references must be unique and exist in the catalogue.")
+        profile = profiles[f"filaments/{material.filament_profile}"]
+        if profile.get("type") != "filament" or profile.get("filament_type") != [material_id]:
+            raise ConfigurationInvalid("A filament profile does not match its material.")
+    for quality in catalogue.qualities.values():
+        profile = profiles[f"processes/{quality.process_profile}"]
+        if profile.get("type") != "process" or not number_matches(profile.get("layer_height"), quality.layer_height_mm):
+            raise ConfigurationInvalid("A process profile does not match its quality layer height.")
+    for machine in catalogue.machines.values():
+        if (machine.quoting_enabled or machine.profile_ready) and not machine.machine_profile:
+            raise ConfigurationInvalid("A quoting or profile-ready machine needs an approved printer profile.")
+        if machine.quoting_enabled and not machine.profile_ready:
+            raise ConfigurationInvalid("An enabled machine needs verified profile readiness.")
+        if machine.machine_profile:
+            validate_printer(machine, profiles, catalogue)
+
+    hashes = {key: digest(data) for key, data in bytes_by_key.items()}
+    if expected is not None and hashes != expected:
+        raise ConfigurationInvalid("Approved profile contents differ from the recorded fingerprints.")
+    return hashes, bytes_by_key
+
+
+def number_matches(value, expected):
+    try:
+        return math.isclose(float(value), expected, rel_tol=0, abs_tol=1e-8)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def validate_printer(machine, profiles, catalogue):
+    profile = profiles[f"printers/{machine.machine_profile}"]
+    volume = machine.build_volume_mm
+    try:
+        nozzle, = profile["nozzle_diameter"]
+        area = [(float(x), float(y)) for x, y in (corner.split("x") for corner in profile["printable_area"])]
+        xs, ys = zip(*area)
+        safe_area = (len(set(area)) >= 3 and all(math.isfinite(value) for value in (*xs, *ys))
+                     and volume.x <= max(xs) - min(xs) and volume.y <= max(ys) - min(ys))
+        height = float(profile["printable_height"])
+        if (profile.get("type") != "machine" or not number_matches(nozzle, machine.nozzle_diameter_mm)
+                or not math.isfinite(height) or volume.z > height or not safe_area):
+            raise ValueError
+        printer = profile["inherits"]
+        if not isinstance(printer, str) or not printer:
+            raise ValueError
+    except (KeyError, ValueError, TypeError, OverflowError):
+        raise ConfigurationInvalid("A printer profile does not support its machine dimensions or nozzle.") from None
+
+    if machine.profile_ready:
+        for material in catalogue.materials.values():
+            choices = [profiles[f"filaments/{material.filament_profile}"]]
+            choices += [profiles[f"processes/{catalogue.qualities[key].process_profile}"] for key in material.qualities]
+            for choice in choices:
+                compatible = choice.get("compatible_printers")
+                if not isinstance(compatible, list) or printer not in compatible:
+                    raise ConfigurationInvalid("A ready machine is incompatible with a selectable material or quality.")
