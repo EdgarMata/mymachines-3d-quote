@@ -118,6 +118,8 @@ All numerical limits above are provisional engineering proposals, not approved c
 Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commercial prices and physical print qualification; new materials/machines/features. Do not expand scope until current release gates are addressed.
 
 ## Technical debt and remaining validation
+- Review the frontend npm audit findings in a separate dependency update.
+  See [Frontend npm audit](#frontend-npm-audit--2026-12-04).
 - **Administration follow-up.** Add individual administrator accounts,
   role-based permissions and multi-factor authentication in a later security
   milestone. Review frontend bundle size and lazy loading of the 3D viewer
@@ -145,3 +147,23 @@ Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commerc
 - Representative resource/latency/load validation on the shared ARM64 VPS remains pending explicit deployment/test approval. Local synthetic tests are not a production load benchmark.
 - MM-004 recovery intentionally leaves unrecognized/legacy folders and incomplete or mismatched metadata for approved operator review. Permission failures can postpone deletion; retention is not a disk quota or secure erasure guarantee. A crash before ownership metadata is complete can leave an unrecognized directory. Proxy buffering and active slicer output still need realistic disk-use validation.
 - MM-005 intentionally exposes public machine IDs/labels/volumes, compatibility outcomes and final prices. Necessary review outcomes may imply availability; hiding raw flags does not hide that behavior. Public-labelled configuration must contain public data. Server/proxy access-log query/IP retention/redaction needs deployment review; API diagnostics omit exception payloads. CORS and hidden docs provide no authorization boundary.
+
+### Frontend npm audit — 2026-12-04
+
+The MM-011A lockfile produced 13 package findings in `npm audit --json`
+(9 moderate, 3 high, 1 critical). The `--omit=dev` report retained only
+`cross-spawn`. npm reports remediation available for all 13 entries.
+
+| Affected package | Exposure | Candidate remediation for dependency review |
+| --- | --- | --- |
+| `cross-spawn` 7.0.6 (critical) | Production dependency graph through `@react-three/drei` → `cross-env`, also used by ESLint. The reported process-spawning risks apply on Windows. | Resolve to 7.1.0 or later within the supported 7.x range and verify the resulting lockfile. [Critical advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [high advisory](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) |
+| `vite` 8.3.1 (high) | Development server and editor integration. The production container serves static assets with Nginx. | Update to at least 8.3.3 in the 8.3 branch and retest the development server and production build. [Vite advisory](https://github.com/advisories/GHSA-9jrq-w75r-8gcw) |
+| `source-map-js` 1.2.1 (high) | Build tooling through PostCSS. | Resolve to 1.2.2 or later. [Advisory](https://github.com/advisories/GHSA-68fv-2mgg-jv7q) |
+| `zod` 4.6.5 (high) | Development tooling through `eslint-plugin-react-hooks`. | Resolve to 4.6.6 or later. [Advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) |
+| `minimatch` 10.2.6 and eight dependent lint packages (moderate) | ESLint, `@eslint/config-array`, `typescript-eslint`, and the `@typescript-eslint` packages `eslint-plugin`, `parser`, `type-utils`, `typescript-estree` and `utils`. | Update the lint dependency chain to support `minimatch` 11.0.8 or later. Review compatibility before crossing the current parent packages' 10.x ranges. [Advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
+
+The production dependency graph includes platform-specific build and CLI
+dependencies. The final Linux image copies only static output from the Node
+build stage and runs Nginx. Prioritize the Windows toolchain finding and confirm
+the updated dependency graph with full and production-only audits during the
+separate review.

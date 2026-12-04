@@ -52,6 +52,10 @@ frontend/src/**
 !frontend/src/*.ts
 !frontend/src/*.tsx
 !frontend/src/*.css
+!frontend/src/admin/
+frontend/src/admin/**
+!frontend/src/admin/*.tsx
+!frontend/src/admin/*.css
 !frontend/src/components/
 frontend/src/components/**
 !frontend/src/components/*.tsx
@@ -62,6 +66,7 @@ frontend/src/assets/**
 !frontend/public/
 frontend/public/**
 !frontend/public/*.svg
+!frontend/public/appearance.js
 !third_party/
 third_party/**
 !third_party/orcaslicer/

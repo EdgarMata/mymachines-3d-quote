@@ -2,6 +2,12 @@
 
 ## MM-011A — administration and shared appearance validated locally
 
+- CI run `47315483314` failed to compile the frontend on AMD64 and ARM64
+  because the root Docker context omitted the administration source and
+  appearance script. The delivery job passed. The hotfix admits those
+  inputs explicitly and adds Docker context and final-image assertions.
+  The npm audit findings are tracked separately in the
+  [dependency backlog](ROADMAP.md#frontend-npm-audit--2026-12-04).
 - Added shared System, Light and Dark appearance, a responsive administration
   layout with ten routes and an authenticated dashboard. Unavailable metrics
   and planned sections are labelled. The public quotation flow keeps its

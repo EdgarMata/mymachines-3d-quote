@@ -64,7 +64,7 @@ def wait_proxy(backend):
         time.sleep(0.2)
 
 
-def main():
+def main(*, context_only=False):
     token = uuid.uuid4().hex[:12]
     prefix = "mm007-" + token
     names = [prefix + suffix for suffix in ("-probe", "-backend", "-frontend", "-http", "-check")]
@@ -75,8 +75,8 @@ def main():
     for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(number, stop_on_signal)
     try:
-        for directory in ("config", "backend/app", "frontend/public"):
-            for suffix in (".json", ".private.json", ".sqlite3", ".sqlite3-wal", ".db-journal"):
+        for directory in ("config", "backend/app", "frontend/public", "frontend/src/admin"):
+            for suffix in (".json", ".private.json", ".sqlite3", ".sqlite3-wal", ".db-journal", ".pem", ".key"):
                 path = ROOT / directory / (prefix + suffix)
                 with path.open("xb") as stream:
                     stream.write(b'{"synthetic_canary":"' + marker + b'"}\n')
@@ -88,9 +88,21 @@ def main():
         exported = docker("export", names[0], capture_output=True).stdout
         with tarfile.open(fileobj=io.BytesIO(exported)) as archive:
             members = {item.name for item in archive.getmembers()}
-            assert "context/config/pricing.demo.json" in members
-            assert "context/config/printing.json" in members
-            assert not any(name.startswith("context/backend/tests/") for name in members)
+            required = {
+                "config/pricing.demo.json", "config/printing.json",
+                "backend/app/admin_operator.py", "backend/app/admin_routes.py",
+                "backend/app/main.py", "backend/app/services/admin_auth.py",
+                "frontend/index.html", "frontend/package.json", "frontend/package-lock.json",
+                "frontend/public/appearance.js", "frontend/src/App.css", "frontend/src/App.tsx",
+                "frontend/src/admin/Admin.tsx", "frontend/src/admin/admin.css",
+                "frontend/src/appearance.ts", "frontend/src/components/AppearanceSelector.tsx",
+                "frontend/src/components/ModelViewer.tsx", "frontend/src/index.css", "frontend/src/main.tsx",
+            }
+            missing = sorted(path for path in required if "context/" + path not in members)
+            assert not missing, f"Required build inputs missing: {', '.join(missing)}"
+            for directory in ("backend/tests", "frontend/tests", "docs"):
+                assert not any(name.startswith(f"context/{directory}/") for name in members)
+            assert "context/README.md" not in members
             for path in canaries:
                 assert "context/" + path.relative_to(ROOT).as_posix() not in members
             for item in archive.getmembers():
@@ -99,7 +111,10 @@ def main():
         for path in canaries:
             if not path.name.endswith(".json") or path.name.endswith(".private.json"):
                 assert subprocess.run(["git", "check-ignore", "--quiet", str(path)], cwd=ROOT).returncode == 0
-        print("PASS: real Docker context excludes fifteen synthetic private/configuration/database canaries.", flush=True)
+        print(f"PASS: real Docker context includes required build inputs and excludes {len(canaries)} private canaries.",
+              flush=True)
+        if context_only:
+            return
 
         # The published runtime images have no private mount/file. Context
         # exclusion also prevents these canaries from entering intermediate layers.
@@ -109,7 +124,10 @@ def main():
                "assert {p.name for p in Path('/project/config').iterdir()} == {'printing.json','pricing.demo.json'}; "
                "assert not Path('/run/mymachines/pricing.json').exists()")
         docker("run", "--rm", "--pull", "never", "--network", "none", "--name", names[4],
-               "--entrypoint", "sh", FRONTEND, "-c", "test ! -e /run/mymachines/pricing.json")
+               "--entrypoint", "sh", FRONTEND, "-c",
+               "test ! -e /run/mymachines/pricing.json && "
+               "test -s /usr/share/nginx/html/appearance.js && "
+               "ls /usr/share/nginx/html/assets/Admin-*.js >/dev/null")
 
         with tempfile.TemporaryDirectory(prefix=prefix) as directory:
             directory = Path(directory)
