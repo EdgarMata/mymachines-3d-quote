@@ -8,6 +8,14 @@
   inputs explicitly and adds Docker context and final-image assertions.
   The npm audit findings are tracked separately in the
   [dependency backlog](ROADMAP.md#frontend-npm-audit--2026-12-04).
+- CI run `47317804112` passed the native builds and failed the static
+  smoke test because it treated the appearance script as the quote bundle.
+  The updated smoke test checks the appearance script and follows the
+  bounded, same-origin Vite module graph to both applications. It also checks
+  administration deep links and rejects HTML returned for scripts. The full
+  CI configuration-isolation, HTTP contracts and price rollback step passed
+  locally on AMD64 with the pinned OrcaSlicer image. All 11 Nginx checks passed
+  and the synthetic price returned from EUR 27.25 to EUR 10.00.
 - Added shared System, Light and Dark appearance, a responsive administration
   layout with ten routes and an authenticated dashboard. Unavailable metrics
   and planned sections are labelled. The public quotation flow keeps its

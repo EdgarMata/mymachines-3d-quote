@@ -12,8 +12,9 @@ import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlencode, urlsplit
-from urllib.request import ProxyHandler, Request, build_opener
+from html.parser import HTMLParser
+from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from urllib.error import HTTPError
 
 import trimesh
@@ -23,6 +24,33 @@ from app.api_models import AnalyzeResponse, EstimateResponse, HealthResponse, Op
 
 BASE_URL = sys.argv.pop(1).rstrip("/") if len(sys.argv) > 1 else "http://frontend"
 STL = trimesh.creation.box(extents=[10, 20, 30]).export(file_type="stl")
+MAX_STATIC_BYTES = 4 * 1024 * 1024
+MAX_MODULES = 24
+MODULE_PATH = re.compile(r"/assets/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.js")
+# Vite emits literal imports in the minified ESM output, including via
+# import(`./chunk.js`) and import{binding}from"./chunk.js".
+MODULE_REFERENCES = re.compile(
+    r"""\b(?:import\s*(?:\(\s*)?|from\s*)(?P<quote>["'`])"""
+    r"""(?P<path>(?:\./|/assets/)[A-Za-z0-9_-][A-Za-z0-9_.-]*\.js)(?P=quote)"""
+)
+
+
+class ShellScripts(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.module_sources = []
+        self.classic_sources = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "script" and attributes.get("src"):
+            sources = self.module_sources if attributes.get("type") == "module" else self.classic_sources
+            sources.append(attributes["src"])
+
+
+class NoStaticRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def request(path, *, contents=None, filename="synthetic.stl", params=None, rate_retries=3):
@@ -66,14 +94,64 @@ class TestNginxPublicAPI(unittest.TestCase):
             self.assertEqual(value, {"detail": "Not found."})
 
     def test_application_and_static_bundle(self):
-        status, _, html = request("/")
-        self.assertEqual(status, 200)
+        html = self.read_static("/", {"text/html"})
         self.assertIn('<div id="root">', html)
-        bundle = re.search(r'src="([^"]+\.js)"', html)
-        self.assertIsNotNone(bundle)
-        status, _, javascript = request(bundle[1])
-        self.assertEqual(status, 200)
-        self.assertIn("Calculate quote", javascript)
+        shell = ShellScripts()
+        shell.feed(html)
+
+        with self.subTest(asset="appearance initialization"):
+            self.assertIn("/appearance.js", shell.classic_sources)
+            appearance = self.read_script("/appearance.js")
+            self.assertIn("mymachines-appearance", appearance)
+            self.assertIn("prefers-color-scheme", appearance)
+            self.assertIn("myMachinesAppearance", appearance)
+
+        self.assertEqual(len(shell.module_sources), 1)
+        entry = shell.module_sources[0]
+        modules = self.read_module_graph(entry)
+        dependencies = [source for path, source in modules.items() if path != entry]
+        with self.subTest(asset="quotation application"):
+            self.assertTrue(any("Calculate quote" in source for source in dependencies),
+                            "Quotation UI is missing from reachable chunks.")
+        with self.subTest(asset="administration application"):
+            self.assertTrue(any("Administration navigation" in source and "Configuration History" in source
+                                for source in dependencies), "Administration UI is missing from reachable chunks.")
+
+        for path in ("/admin", "/admin/configuration-history"):
+            with self.subTest(path=path):
+                self.assertEqual(self.read_static(path, {"text/html"}), html)
+
+    def read_static(self, path, content_types):
+        # Do not let a redirect leave the explicitly selected test origin.
+        opener = build_opener(ProxyHandler({}), NoStaticRedirects())
+        with opener.open(BASE_URL + path, timeout=10) as response:
+            self.assertEqual(response.status, 200, path)
+            self.assertIn(response.headers.get_content_type(), content_types, path)
+            payload = response.read(MAX_STATIC_BYTES + 1)
+            self.assertLessEqual(len(payload), MAX_STATIC_BYTES, path)
+        return payload.decode("utf-8")
+
+    def read_script(self, path):
+        source = self.read_static(path, {"application/javascript", "text/javascript"})
+        self.assertTrue(source.strip(), path)
+        self.assertFalse(source.lstrip().startswith("<"), f"HTML returned for script {path}")
+        return source
+
+    def read_module_graph(self, entry):
+        pending = [entry]
+        discovered = {entry}
+        modules = {}
+        while pending:
+            path = pending.pop()
+            self.assertIsNotNone(MODULE_PATH.fullmatch(path), path)
+            source = modules[path] = self.read_script(path)
+            for match in MODULE_REFERENCES.finditer(source):
+                dependency = urljoin(path, match["path"])
+                if dependency not in discovered:
+                    self.assertLess(len(discovered), MAX_MODULES, "Frontend module graph exceeds the smoke test limit.")
+                    discovered.add(dependency)
+                    pending.append(dependency)
+        return modules
 
     def test_public_static_assets_are_readable(self):
         for path, marker in (("/favicon.svg", "<svg"), ("/icons.svg", "<svg"),
