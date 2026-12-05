@@ -1,5 +1,20 @@
 # Project status — 2026-12-05
 
+## Current baseline
+
+- **Implemented.** The quotation engine, optional commercial features and
+  MM-011A through MM-011F are complete at development level. MM-011G is the
+  next milestone and consolidated private deployment qualification is pending.
+- **Validated.** The MM-011F implementation baseline is commit
+  `a9b6afa790f25adcf796b64c0ccc90bd39818baa`. Local validation is recorded below.
+  The AMD64, ARM64 and Odoo addon and commercial delivery jobs all passed.
+  [Continuous Integration run 47510414057](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47510414057)
+- **Deployed.** Production remains on the previously approved private quote
+  and CRM rollout with the approved email templates installed privately.
+  Public commercial forms, transactional email and analytics remain disabled.
+  Public launch requires separate qualification and approval.
+  [Roadmap](ROADMAP.md)
+
 ## MM-011F — storage, security and audit administration
 
 - The protected Storage page reports main files, allocated and reusable pages,

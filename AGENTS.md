@@ -19,16 +19,22 @@ Build a robust, maintainable, open-source FDM instant quotation service for MyMa
 - Add regression tests for security and behavior changes. Run the existing test suite before and after changes; use the Docker backend when validating OrcaSlicer integration.
 - Do not expose the current internal deployment publicly or execute the image publication workflow until the maintainer approves the relevant security and licensing gates.
 
-## Current focus
-See `docs/PROJECT_STATUS.md` and `docs/ROADMAP.md`. The maintainer confirms a successful
-private deployment at quote.my-machines.com (frontend `2580ace`, backend `90a55fa`).
-The remaining MM-008B soak/boundary qualification is not passed by implication.
-MM-010A is approved: direct Odoo integration, SQLite, a future dedicated delivery
-worker and small `my_3d_quote` module; n8n is optional. MM-010B.1 is committed as `5ef1a68`. Current MM-010B.2 scope adds optional
-local-only lead forms, private transactional manufacturing BLOBs, idempotency and
-held delivery events. Keep production actions hard-disabled until real delivery
-exists. No actual CRM/email delivery, analytics provider or Settings Panel.
-Preserve anonymous estimates and existing security/pricing behavior. MM-011's
-protected Settings Panel is mandatory before public launch. Keep private operational
-evidence outside Git. No commit, push, publication, deployment, VPS access or Odoo
-changes without explicit approval.
+## Project status and release boundaries
+[Project status](docs/PROJECT_STATUS.md) is authoritative for implementation,
+validation and deployment evidence. The [roadmap](docs/ROADMAP.md) is authoritative
+for milestone order and outstanding gates. Verify both before starting work.
+
+Preserve anonymous estimates and existing security and pricing behavior. Keep
+administration and commercial features within their approved activation gates.
+Keep private operational evidence outside Git. Obtain explicit approval before
+committing, pushing, publishing, deploying, accessing the VPS or changing Odoo.
+
+## Documentation maintenance and milestone completion
+
+- Review [README.md](README.md) at the end of every milestone. Update it when public-facing capabilities, installation, architecture, configuration, defaults, supported platforms or development status change.
+- Update `docs/PROJECT_STATUS.md`, `docs/ROADMAP.md` and affected specialized documentation as part of every milestone closure.
+- Review `AGENTS.md` whenever the engineering workflow or permanent project constraints change.
+- Complete every relevant documentation update before marking the milestone complete.
+- Distinguish implemented, locally validated, CI-validated, privately deployed and publicly released functionality.
+- Keep public documentation in English. Exclude private production prices, credentials, customer information and sensitive infrastructure details.
+- Include documentation changes and validation in the final milestone report. If the README needs no update, explicitly report that it was reviewed and remains accurate.

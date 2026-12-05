@@ -1,22 +1,21 @@
 # Deployment guide
 
-## MM-010B.2 activation boundary
+## Activation boundaries
 
-The new request switch defaults false. Local preview requires lead capture,
-private COMMERCIAL_STORAGE_DIR and COMMERCIAL_REQUESTS_ENABLED=true. No Compose
-file enables it automatically. APP_ENV=production always blocks both actions until
-actual delivery is implemented; Odoo/email flags do not override this. Do not
-change a deployed service to development mode to expose these forms. No rollout,
-mount, credential or VPS change is part of this source milestone. Retention and
-storage defaults are described in [Commercial requests](COMMERCIAL_REQUESTS.md).
+Commercial capture is optional. A local request preview requires lead capture,
+a private `COMMERCIAL_STORAGE_DIR` and `COMMERCIAL_REQUESTS_ENABLED=true`.
+Production blocks both request actions regardless of delivery flags. Keep the
+development preview private. The optional delivery overlay keeps the forms
+disabled and shares the commercial directory between the API and worker.
+Provision worker credentials separately and require approval for delivery
+activation. [Commercial requests](COMMERCIAL_REQUESTS.md) · [Commercial delivery](COMMERCIAL_DELIVERY.md)
 
-MM-010B.1 snapshot storage is opt-in. All new commercial switches default off;
-the existing Compose files enable no integrations and mount no commercial
-datastore. Future approved activation requires COMMERCIAL_STORAGE_DIR outside
-application/public roots and a private backend-only persistent directory mount.
-See [Commercial foundation](COMMERCIAL_FOUNDATION.md) for permissions, bounds,
-cleanup and recovery limits. Never place SQLite files/sidecars in the checkout,
-frontend or build context. This milestone does not change the VPS configuration.
+The default stack leaves snapshots, administration and managed configuration
+disabled. Keep private SQLite databases and sidecars outside the checkout,
+frontend and build context. Consolidated private administration deployment
+requires separate qualification of HTTPS, private ingress, provisioning,
+storage, migration and recovery.
+[Commercial foundation](COMMERCIAL_FOUNDATION.md) · [Private deployment prerequisites](STORAGE_AND_SECURITY_ADMINISTRATION.md#prerequisites-for-consolidated-private-deployment)
 
 ## Development and tests
 From the repository root on the development machine:

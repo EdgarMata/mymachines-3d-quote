@@ -9,7 +9,8 @@ production forms stay hard-disabled.
 
 Free anonymous estimates remain independent of voluntary contact capture. The
 price is shown before any contact form. No registration, billing address or tax
-identification is required. This milestone implements local capture, not delivery.
+identification is required. The request endpoint records local capture. Odoo
+CRM and transactional email delivery use the separately enabled private worker.
 
 `COMMERCIAL_REQUESTS_ENABLED=false` is an additional startup switch. A true value
 requires lead capture. Even with it true, requests/forms are available **only in
@@ -19,9 +20,9 @@ Delivery switches cannot bypass this gate.
 Do not expose a development preview externally or change the deployed instance
 to development mode. No VPS, Odoo or production activation is part of this stage.
 
-The preview displays an explicit no-delivery warning. A successful response means
-only that the request was durably recorded locally. Nothing claims an email was
-sent or that Odoo received it. Both future delivery targets remain blocked.
+The preview displays an explicit no-delivery warning. A successful response
+confirms durable local capture. Delivery is subject to separate worker switches
+and, for email, explicit admission under the installation policy.
 
 ## Endpoints and authorization
 
@@ -90,9 +91,8 @@ Keeping model bytes in SQLite is deliberate for this small local MVP: contact,
 file, key aliases and events commit or roll back together, without filesystem
 orphan windows. Blobs, database and journals stay under the already private
 application-owned storage directory; no new public directory or file-serving API
-exists. Existing SQLite page limits and 100ms lock budgets still apply. The schema
-needs more overhead; the validated minimum database budget is now 128 KiB (default
-remains 64 MiB). No network database, dependency or plugin framework is introduced.
+exists. Existing SQLite page limits and 100 ms lock budgets still apply. The
+validated minimum database budget is 128 KiB and the current default is 512 MiB.
 
 Authorization and expiry are checked again inside the write transaction. Replays
 with the same normalized data return the same receipt and do not duplicate events
@@ -102,18 +102,18 @@ idempotency, retries and reconciliation. Natural identity is scoped to the same
 estimate; this does not merge contacts across estimates or prove email ownership.
 
 Email interest and manufacturing intent remain separate records. A manufacturing
-request records a link to preceding matching email interest. Future CRM promotion
-must group by estimate/contact and preserve stronger intent regardless of delivery
-order; no CRM mutation or stage transition is implemented here.
+request records a link to preceding matching email interest. The private addon
+owns CRM creation and promotion. [Odoo integration](ODOO_INTEGRATION.md)
 
 ## Retention and storage controls
 
-| New setting | Default | Meaning |
+| Setting | Default | Meaning |
 | --- | ---: | --- |
 | `COMMERCIAL_REQUEST_RETENTION_SECONDS` | 7776000 | Local preview request/contact/event retention: 90 days |
-| `COMMERCIAL_MANUFACTURING_RETENTION_SECONDS` | 7776000 | Manufacturing file retention: initially 90 days |
+| `COMMERCIAL_MANUFACTURING_RETENTION_SECONDS` | 7776000 | Manufacturing file retention, 90 days |
 | `COMMERCIAL_MAX_REQUESTS` | 10000 | Maximum retained request count |
-| `COMMERCIAL_MAX_MANUFACTURING_BYTES` | 33554432 | Aggregate live STL BLOB budget: 32 MiB |
+| `COMMERCIAL_MAX_MANUFACTURING_BYTES` | 268435456 | Aggregate retained STL payload budget, 256 MiB |
+| `COMMERCIAL_MAX_DATABASE_BYTES` | 536870912 | SQLite main-file budget, 512 MiB |
 
 Positive-integer configuration validation applies. File retention cannot exceed
 request retention, and request retention must cover the entire estimate-token
@@ -123,22 +123,21 @@ gets 413; temporary aggregate exhaustion gets 503. These controls do not impose 
 physical filesystem quota: rollback journals, backups and temporary uploads remain
 separate. No unexpired request is evicted to admit another.
 
-The default 32 MiB aggregate manufacturing budget is incompatible with the maximum
-supported individual STL upload of 50 MiB: a model larger than 32 MiB can receive
-an anonymous estimate but cannot be retained for manufacturing, even when storage
-is empty. It receives 413 if submitted directly; public capabilities may also be
-unavailable when capacity is exhausted. This milestone does not increase either
-limit. Before public launch, MM-011 must provide validated configurable storage
-capacity and protected storage management, including usage visibility, retention/
-cleanup controls and deliberate deletion, and reconcile the aggregate and per-file
-budgets with the SQLite limit and available private disk space.
+The MM-011F defaults support retention of an otherwise eligible 50 MiB STL.
+Existing explicitly configured budgets retain their values. If the deployed
+budgets cannot accommodate the configured maximum upload and its overhead,
+manufacturing capture is unavailable. Anonymous estimates remain available.
+The protected Storage page reports usage, retention and compatibility.
+Private disk, journal and recovery capacity require production qualification.
+[Storage and security administration](STORAGE_AND_SECURITY_ADMINISTRATION.md#supported-manufacturing-capacity)
 
 The existing off-loop startup/periodic cleaner deletes at most the configured
 batch of expired files and requests per sweep; foreign-key cascades remove their
 events/idempotency mappings. Commercial snapshots survive anonymous snapshot expiry while the request is
 retained. Their revision remains referenced. With schema 3, expiry holds the
-request and file while its Odoo event is unresolved. After resolution, shorter
-file retention can remove the model while retaining the request. Disabled capture,
+request and file while its Odoo event is unresolved. Admitted unresolved email
+events can retain the request metadata separately. After Odoo resolution,
+shorter file retention can remove the model while retaining the request. Disabled capture,
 locks, downtime, I/O errors and backlogs can postpone deletion. SQLite secure_delete
 is not physical secure erasure; copies/backups need their own policy. Anonymous
 STLs/G-code still follow MM-004 immediate cleanup and are never archived by this

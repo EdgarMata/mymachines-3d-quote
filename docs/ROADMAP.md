@@ -18,19 +18,18 @@ mail infrastructure. MM-010D functional development is complete and the version 
 templates are deployed privately with email delivery disabled. The public
 email release gates remain pending. MM-010E adds opt-in first-party
 [commercial analytics](COMMERCIAL_ANALYTICS.md) and approved campaign
-attribution in the synthetic development preview. Production measurement
-requires separate approval. MM-011 can use the private reporting contract
-and remains mandatory before public launch. The remaining MM-008B tests are
-pending.
+attribution in the synthetic development preview. The administration panel
+uses the private reporting contract. Production measurement and public launch
+require separate qualification. The remaining MM-008B tests are pending.
 
 ## Current baseline and approved commercial milestones
 
-The maintainer confirms private deployment at https://quote.my-machines.com:
-frontend `2580ace`, backend `90a55fa`. Historical deployment statements below
-refer to earlier review snapshots. MM-008B soak and remaining boundary tests are
-still pending; private availability is not complete qualification or public-launch
-approval. Preserve the useful open-source quotation engine and free anonymous
-estimates alongside MyMachines lead generation.
+Production remains on the previously approved private rollout. The quotation
+engine and optional commercial features are implemented. MM-011A through
+MM-011F are complete at development level. MM-011G is the next milestone and
+its consolidated private deployment qualification is pending. MM-008B soak
+and remaining boundary tests are also pending. Public launch requires
+separate approval. [Current baseline and validation](PROJECT_STATUS.md#current-baseline)
 
 - **MM-010A — Commercial Integration Architecture:** approved direct FastAPI-to-Odoo
   delivery, SQLite, a future dedicated worker and small `my_3d_quote` Odoo module.
@@ -47,9 +46,9 @@ estimates alongside MyMachines lead generation.
   minimum orders, machine availability, print profiles, integrations, analytics and
   campaign settings. Reuse private validation with immutable revisions, protected
   persistence, audit, import/export without credentials, rollback and controlled
-  atomic activation without manual container restarts. Each estimate must pin a
-  coherent revision; no internal costs or secrets in public responses. Authentication
-  and administrator security are required. No panel or dynamic editing in B.1.
+  atomic activation of quote inputs without manual container restarts. Each
+  estimate must pin a coherent revision. Internal costs and secrets stay out
+  of public responses. Deployment controls follow a separate approval procedure.
   Before public launch, also provide validated configurable commercial storage
   capacity and protected storage management: usage visibility, retention/cleanup
   controls and an approved deletion procedure. MM-011F provides coherent
@@ -123,9 +122,14 @@ activation still requires [consent, withdrawal and erasure](COMMERCIAL_ANALYTICS
 and [mailbox ownership, abuse and automated admission controls, relay privacy,
 controlled SMTP rejection and Gmail and Outlook rendering](TRANSACTIONAL_EMAIL.md#public-release-gates).
 
-### MM-012 and MM-013 before public launch
+### Commercial qualification and public release
 
-MM-012 owns final VAT policy and commercial conditions.
+- **MM-012:** Validate real costs, approve pricing and agree commercial
+  conditions, including VAT policy.
+- **MM-013:** Run the commercial pilot after the relevant technical and
+  operational checks and approvals.
+- **MM-014:** Public launch after the roadmap gates and release approval.
+- **MM-015:** Future online ordering and payments.
 
 MM-013 includes a future transactional email design refinement:
 
@@ -140,8 +144,10 @@ Production relay log privacy and controlled SMTP rejection remain required
 for email activation. Public launch also requires email ownership verification,
 abuse controls and automated admission of legitimate public requests.
 
-## Now: secure the private MVP
-Work locally, use small tested changes, then request approval for commit/push and private deployment updates.
+## Core quotation development history
+
+These entries record evidence at the time of each review. See
+[project status](PROJECT_STATUS.md) for the current deployment and validation state.
 
 1. MM-001 — Secure STL Upload Validation: implemented and locally verified. Shared extension, empty-file and bounded-read checks protect all four endpoints. The default file limit is 50 MiB with validated configuration; the complete request limit is 51 MiB, aligned with Nginx and enforced during reception even without Content-Length. Client filenames are display metadata only. Tests cover exact boundaries, oversize rejection, malicious names and multipart cleanup after interrupted reception. MM-002 adds geometry/parameter checks and generic processing errors; a full response allowlist review remains pending. No deployment is implied by completion of this source change.
 2. MM-002 — Geometry and Printing Parameter Validation: implemented, reviewed and tested; not deployed. Shared binary/ASCII structural preflight and finite usable geometry checks; configurable 1,000,000-facet limit; finite rotations; configurable quantity maximum (default 100, minimum 1); material/quality pair checks. A validated mesh is reused for orientation. Non-watertight models with usable surface remain allowed; automatic pricing requires valid positive slicing time and material mass. Extreme finite coordinates use overflow-safe merging and checked binary export. Synthetic regression tests and real binary/ASCII OrcaSlicer estimates cover the new path. See architecture for acceptance policy and known limits.

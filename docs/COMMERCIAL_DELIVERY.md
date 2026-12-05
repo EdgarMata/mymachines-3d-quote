@@ -3,11 +3,12 @@
 The `commercial-delivery` Compose service shares the existing private SQLite
 store with the quote backend. Its separate Python process and small standard
 library image handle Odoo RPC independently of FastAPI, slicing and Nginx.
-The Compose overlay is opt-in. The worker exits before opening storage or
-reading the Odoo secret unless `COMMERCIAL_ODOO_ENABLED=true`. The overlay keeps
-commercial request forms disabled. Core quotation endpoints and their existing
-deployment configurations remain available. Email events retain their held
-state and are outside the worker's scheduler.
+The Compose overlay is opt-in. In run mode the worker exits before opening
+storage or reading the Odoo secret when both delivery switches are disabled.
+CRM and email have separate worker switches. Email scheduling also requires
+the bound policy and explicit admission of each event. The overlay keeps
+commercial request forms disabled and leaves the quotation endpoints available.
+[Transactional email](TRANSACTIONAL_EMAIL.md)
 
 ## SQLite schema and states
 
@@ -55,13 +56,13 @@ Expiry skips requests and manufacturing files connected to unresolved Odoo
 events, including awaiting, retrying, leased and review states. The anonymous
 snapshot can still expire because the commercial request holds its authoritative
 copy. Once its Odoo event is delivered, normal bounded cleanup can delete
-expired files and the request, cascading to its receipts and held email event
-under the existing request retention policy. The backend runs the existing
-bounded cleanup when snapshot capture is enabled. Email is never selected or
-acknowledged by the worker. A hold can prolong storage beyond the configured
-retention period. Monitor review queues, capacity and disk space, and approve a
-privacy and disposition policy before private use. Full storage blocks new
-captures or preparations until space or approved capacity becomes available.
+expired manufacturing files. Admitted unresolved email events can still keep
+the request, which contains the evidence used for email delivery. Cleanup of
+that request also removes dependent events and receipts. The backend runs
+bounded cleanup when snapshot capture is enabled. Monitor review queues,
+capacity and disk space, and approve a privacy and disposition policy before
+private use. Full storage blocks new captures or preparations until space or
+approved capacity becomes available.
 The worker uses wall-clock timestamps for leases and retry schedules. Run
 workers on the same host and keep its time synchronized. Use a local
 filesystem that supports SQLite locking and mount the directory, including
@@ -86,9 +87,15 @@ base, followed by `docker-compose.delivery.yml`.
 | `COMMERCIAL_STORAGE_HOST_PATH` | Existing owner-only directory, mode `0700` and UID `10001`. Existing database and journals must be private files owned by the same UID. Review ownership during the approved migration window. |
 | `COMMERCIAL_ODOO_CONFIG_HOST_PATH` | Existing worker-owned regular JSON file, mode `0400` or `0600`. Prefer an absolute path outside the source/build context. Bind mount is read-only and available to the worker only. |
 | `COMMERCIAL_DELIVERY_NETWORK` | Existing dedicated private Docker network connecting only the necessary services, or a network whose egress is limited by the operator to the approved Odoo destination. |
-| `COMMERCIAL_MAX_DATABASE_BYTES` | Shared database budget. Default 64 MiB. Keep the same value in all processes accessing the store. |
+| `COMMERCIAL_MAX_DATABASE_BYTES` | Shared SQLite main-file budget. Default 512 MiB. Keep the same value in all processes accessing the store. |
+| `COMMERCIAL_MAX_MANUFACTURING_BYTES` | Shared retained STL payload budget. Default 256 MiB. |
 | `COMMERCIAL_LEAD_CAPTURE_ENABLED` | Existing optional backend snapshot capture. Defaults to false. |
 | `COMMERCIAL_ODOO_ENABLED` | Worker-only delivery switch. Defaults to false. Supply true only for the approved destination and reviewed queue. |
+| `COMMERCIAL_EMAIL_ENABLED` | Worker-only email delivery switch. Defaults to false. Requires the approved policy reference and explicit admission. |
+
+Coordinate commercial retention and capacity settings across the API and
+worker. The overlay passes the same commercial defaults to both processes.
+[Storage preferences and deployment](STORAGE_AND_SECURITY_ADMINISTRATION.md#preferences-and-deployment)
 
 The JSON contains exactly `url`, `database`, `login`, `api_key` and
 `installation_reference`. Use the company-scoped Portal integration account

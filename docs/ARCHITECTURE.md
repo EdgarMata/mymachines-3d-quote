@@ -21,8 +21,8 @@ The quotation application retains its local SQLite event store. See [Odoo integr
 Optional local preview forms consume authorized server snapshots. SQLite schema
 2 stores leads, idempotency aliases, held email/Odoo events and private STL BLOBs
 in one transaction; only manufacturing requests retain the exact original model.
-Production capability gates remain closed until delivery is implemented. Existing
-pre-parser admission and upload limits cover both POSTs, with a tighter email
+Production still gates public request capture independently of private delivery.
+Existing pre-parser admission and upload limits cover both POSTs, with a tighter email
 JSON cap and shared Nginx request pool. No pricing, orientation or machine-selection
 algorithm change. See [Commercial requests](COMMERCIAL_REQUESTS.md).
 
