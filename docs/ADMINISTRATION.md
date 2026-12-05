@@ -44,10 +44,10 @@ entry points separately. Both areas use the same origin and the existing
 | `/security` | Security |
 
 The dashboard reports whether the quotation API responded and the effective
-availability of commercial form and measurement previews. Estimate counts, CRM
-counts and worker health display unavailable states pending their respective
-backend contracts. Later sections describe their purpose. Private reporting will use the
-[version 1 analytics report contract](COMMERCIAL_ANALYTICS.md#private-reporting).
+availability of commercial form and measurement previews. Its activity cards
+use the protected version 1 analytics report for seven UTC calendar days.
+The totals count recorded, opted-in events. Worker health requires separate
+operational evidence. See [private reporting](COMMERCIAL_ANALYTICS.md#private-reporting).
 
 ## Operator provisioning
 
@@ -179,9 +179,27 @@ storage, supported fields, cost indicators and API behavior.
 | MM-011B | Immutable configuration revisions and atomic activation |
 | MM-011C | Structured Machines, Materials and Pricing editors |
 | MM-011D | Immutable print profiles, controlled calibration and exact bundle rollback |
-| MM-011E | Integrations, analytics and approved campaign settings |
+| MM-011E | Read-only integration and delivery status, protected analytics reports and revisioned campaign preferences |
 | MM-011F | Storage, Security and Audit |
 | MM-011G | Final validation and approved consolidated deployment |
 
 The [project roadmap](ROADMAP.md) retains the commercial, security, privacy and
 public launch gates.
+
+## Integrations and Analytics
+
+Integrations shows effective public capabilities and aggregate delivery states
+for CRM, customer email and internal email. `GET /api/admin/integrations`
+requires a session and returns `Cache-Control: no-store`. Recorded receipts are
+delivery evidence as of their timestamps. The HTTP frontend has no worker
+heartbeat or credential provisioning record. Installation details, API key,
+destination fingerprint and Odoo email policy are owned by the private worker
+or Odoo. Live diagnostics use the existing scoped private operator procedure.
+
+Analytics reports and campaign groups use the same aggregate data as the
+Dashboard. Select UTC dates and run a report explicitly. Collection status,
+missing storage and empty retained intervals are shown separately. Use the
+shared draft to save measurement and attribution preferences, limits and a
+non-identifying campaign catalogue. Activation records the policy. The approved
+deployment must apply it consistently to both processes before it takes effect.
+[Commercial analytics](COMMERCIAL_ANALYTICS.md)

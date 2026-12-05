@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "node tests/apiErrors.test.ts && node tests/commercial.test.ts && node tests/analytics.test.ts && node --test tests/appearance.test.mjs tests/configuration.test.ts",
+    "test": "node tests/apiErrors.test.ts && node tests/commercial.test.ts && node tests/analytics.test.ts && node --test tests/appearance.test.mjs tests/configuration.test.ts tests/operations.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

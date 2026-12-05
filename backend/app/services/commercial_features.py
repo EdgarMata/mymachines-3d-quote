@@ -8,6 +8,11 @@ from app.api_config import boolean_setting
 from app.services.printing_config import PROJECT_ROOT
 from app.services.campaign_attribution import campaign_catalog
 
+MIN_ANALYTICS_RETENTION = 60
+MAX_ANALYTICS_RETENTION = 90 * 86400
+MIN_ANALYTICS_DATABASE_BYTES = 128 * 1024
+MAX_ANALYTICS_DATABASE_BYTES = 64 * 1024 * 1024
+
 
 @dataclass(frozen=True)
 class CommercialFeatures:
@@ -64,19 +69,23 @@ def load_commercial_features() -> CommercialFeatures:
             measurement["campaign_catalog"] = campaign_catalog(os.getenv("COMMERCIAL_CAMPAIGN_CATALOG", "[]"))
         except (ValueError, RecursionError):
             pass  # An invalid catalog disables only campaign matching.
-        if switches["analytics"]:
-            try:
-                analytics_dir = private_path("COMMERCIAL_ANALYTICS_STORAGE_DIR")
-                if analytics_dir and directory and (analytics_dir.is_relative_to(directory)
-                                                    or directory.is_relative_to(analytics_dir)):
+    # Protected reporting can read retained evidence when collection is disabled.
+    # Collection and attribution still enforce their development-only gates.
+    try:
+        analytics_dir = private_path("COMMERCIAL_ANALYTICS_STORAGE_DIR")
+        if analytics_dir is not None:
+            resolved = analytics_dir.resolve()
+            for other in (directory, private_path("ADMIN_STORAGE_DIR"), private_path("CONFIGURATION_STORAGE_DIR")):
+                if other and (resolved.is_relative_to(other.resolve()) or other.resolve().is_relative_to(resolved)):
                     raise ValueError("Analytics requires a separate private directory.")
-                retention = analytics_limit("COMMERCIAL_ANALYTICS_RETENTION_SECONDS", 30 * 86400, 60, 90 * 86400)
-                capacity = analytics_limit("COMMERCIAL_ANALYTICS_MAX_DATABASE_BYTES", 8 * 1024 * 1024,
-                                           128 * 1024, 64 * 1024 * 1024)
-                measurement.update(analytics_storage_dir=analytics_dir, analytics_retention_seconds=retention,
-                                   analytics_max_database_bytes=capacity)
-            except (ValueError, OSError, RuntimeError):
-                pass  # No optional storage configuration can disable quoting.
+        retention = analytics_limit("COMMERCIAL_ANALYTICS_RETENTION_SECONDS", 30 * 86400,
+                                    MIN_ANALYTICS_RETENTION, MAX_ANALYTICS_RETENTION)
+        capacity = analytics_limit("COMMERCIAL_ANALYTICS_MAX_DATABASE_BYTES", 8 * 1024 * 1024,
+                                   MIN_ANALYTICS_DATABASE_BYTES, MAX_ANALYTICS_DATABASE_BYTES)
+        measurement.update(analytics_storage_dir=analytics_dir, analytics_retention_seconds=retention,
+                           analytics_max_database_bytes=capacity)
+    except (ValueError, OSError, RuntimeError):
+        pass  # No optional storage configuration can disable quoting.
     return CommercialFeatures(**switches, storage_dir=directory, **limits, **measurement)
 
 

@@ -3,6 +3,8 @@ import AppearanceSelector from "../components/AppearanceSelector";
 import ConfigurationHistory from "./ConfigurationHistory";
 import ConfigurationSettings, { type SettingsSection } from "./ConfigurationSettings";
 import type { ConfigurationRevision } from "./configuration";
+import { AnalyticsReport, Dashboard, IntegrationsPage } from "./CommercialOperations";
+import type { Operations } from "./commercialOperations";
 import "./admin.css";
 
 const sections = [
@@ -11,14 +13,13 @@ const sections = [
   { path: "/admin/materials", title: "Materials", purpose: "Manage material compatibility and purchase costs." },
   { path: "/admin/print-profiles", title: "Print Profiles", purpose: "Manage validated print profiles and process parameters." },
   { path: "/admin/pricing", title: "Pricing", purpose: "Manage pricing inputs, commercial margins and minimum order values." },
-  { path: "/admin/integrations", title: "Integrations", purpose: "Manage availability of CRM and transactional email integrations." },
+  { path: "/admin/integrations", title: "Integrations", purpose: "Review CRM and transactional email status and delivery queues." },
   { path: "/admin/analytics", title: "Analytics", purpose: "Review private activity reports and manage approved campaigns." },
   { path: "/admin/storage", title: "Storage", purpose: "Review private storage capacity, retention and cleanup." },
   { path: "/admin/configuration-history", title: "Configuration History", purpose: "Review, activate and roll back validated configuration revisions." },
   { path: "/admin/security", title: "Security", purpose: "Review operator access, administration controls and audit history." },
 ];
 
-const summaries = ["Successful estimates", "Commercial requests", "CRM leads", "CRM opportunities"];
 const settingsSections: Record<string, SettingsSection> = {
   "/admin/machines": "machines",
   "/admin/materials": "materials",
@@ -26,24 +27,8 @@ const settingsSections: Record<string, SettingsSection> = {
   "/admin/pricing": "pricing",
 };
 
-type DashboardData = {
-  quote_api: "responding";
-  commercial_features: {
-    email_estimate: boolean;
-    manufacturing_quote: boolean;
-    analytics: boolean;
-    campaign_attribution: boolean;
-  };
-};
 type AdminState = "checking" | "sign-in" | "active" | "disabled" | "unavailable";
 const api = "/api/admin";
-
-const features = [
-  ["email_estimate", "Estimate email request"],
-  ["manufacturing_quote", "Manufacturing quote request"],
-  ["analytics", "Analytics collection"],
-  ["campaign_attribution", "Campaign attribution"],
-] as const;
 
 function Navigation({ path }: { path: string }) {
   return (
@@ -57,67 +42,13 @@ function Navigation({ path }: { path: string }) {
   );
 }
 
-function Dashboard({ dashboard, revision }: {
-  dashboard: DashboardData | null;
-  revision: ConfigurationRevision | null;
-}) {
-  return (
-    <>
-      <dl className="admin-summary">
-        {summaries.map(label => (
-          <div className="admin-card admin-metric" key={label}>
-            <dt>{label}</dt>
-            <dd>Unavailable</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="admin-dashboard-grid">
-        <section className="admin-card">
-          <h2>Estimate activity</h2>
-          <p>Private reporting is pending. Estimate and CRM totals are unavailable here.</p>
-        </section>
-        <section className="admin-card">
-          <h2>System status</h2>
-          <p>
-            Quotation API{" "}
-            {dashboard?.quote_api === "responding"
-              ? <span className="admin-status online">Responding</span>
-              : <span className="admin-status">Unavailable</span>}
-          </p>
-          <p>Worker and integration health are unavailable here.</p>
-        </section>
-        <section className="admin-card">
-          <h2>Active configuration revision</h2>
-          {revision ? (
-            <p><a href="/admin/configuration-history">{revision.description || revision.id.slice(0, 12)}</a></p>
-          ) : <p>Unavailable.</p>}
-        </section>
-        <section className="admin-card">
-          <h2>Commercial feature availability</h2>
-          {dashboard ? (
-            <dl className="admin-features">
-              {features.map(([key, label]) => (
-                <div key={key}>
-                  <dt>{label}</dt>
-                  <dd className={dashboard.commercial_features[key] ? "admin-status online" : "admin-status"}>
-                    {dashboard.commercial_features[key] ? "Development preview" : "Unavailable"}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : <p>Feature availability could not be loaded.</p>}
-        </section>
-      </div>
-    </>
-  );
-}
-
 export default function Admin() {
   const path = window.location.pathname.replace(/\/+$/, "");
   const section = sections.find(item => item.path === path);
   const [state, setState] = useState<AdminState>("checking");
   const [csrf, setCsrf] = useState<string | null>(null);
-  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [dashboard, setDashboard] = useState<Operations | null>(null);
+  const [applicationOrigin, setApplicationOrigin] = useState("");
   const [revision, setRevision] = useState<ConfigurationRevision | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -160,7 +91,7 @@ export default function Admin() {
     const controller = new AbortController();
     async function loadDashboard() {
       try {
-        const response = await fetch(`${api}/dashboard`, { signal: controller.signal });
+        const response = await fetch(`${api}/integrations`, { signal: controller.signal });
         if (response.ok) setDashboard(await response.json());
         if (response.status === 401 || response.status === 404) {
           setCsrf(null);
@@ -268,9 +199,15 @@ export default function Admin() {
             <h1>{section?.title ?? "Page unavailable"}</h1>
             {section && <p className="admin-description">{section.purpose}</p>}
             {feedback && <p className="admin-error" role="alert">{feedback}</p>}
-            {section?.path === "/admin" ? <Dashboard dashboard={dashboard} revision={revision} />
+            {section?.path === "/admin" ? <Dashboard operations={dashboard} revision={revision} />
               : path === "/admin/configuration-history" && csrf
                 ? <ConfigurationHistory csrf={csrf} onUnsafeToLeave={setUnsafeToLeave} />
+              : path === "/admin/integrations" ? <IntegrationsPage />
+              : path === "/admin/analytics" && csrf ? <div className="configuration-stack">
+                <AnalyticsReport onOrigin={setApplicationOrigin} />
+                <ConfigurationSettings section="analytics" csrf={csrf} onUnsafeToLeave={setUnsafeToLeave}
+                  applicationOrigin={applicationOrigin} />
+              </div>
               : settingsSections[path] && csrf
                 ? <ConfigurationSettings section={settingsSections[path]} csrf={csrf} onUnsafeToLeave={setUnsafeToLeave} /> : (
               <section className="admin-card">

@@ -92,6 +92,15 @@ legacy events retain the original local expiry policy. After queue acceptance,
 the Odoo mail queue and ledger own remaining SMTP and retention obligations.
 Coordinate destination cleanup, receipts and privacy retention before activation.
 
+The protected Integrations page reports aggregate customer and internal email
+states separately. `Delivered` events in SQLite appear as accepted by Odoo.
+The page can indicate whether persisted events have an original policy binding.
+Effective worker delivery, its private policy and Odoo's SMTP configuration
+require operator verification. The page leaves sender, Reply-To and active
+template version unknown because the quotation API cannot verify them. It
+exposes no policy fingerprints and cannot submit or retry an email. The release
+gates above still apply.
+
 ## Scoped Odoo SMTP diagnostics
 
 The native Odoo 18 SMTP sender formats the raw SMTP exception into an

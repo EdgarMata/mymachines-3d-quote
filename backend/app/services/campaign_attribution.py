@@ -8,6 +8,7 @@ import re
 FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")
 VALUE = re.compile(r"[a-z0-9][a-z0-9_-]{0,47}")
 MAX_HEADER_BYTES = 400
+MAX_CAMPAIGN_COMBINATIONS = 32
 
 
 def unique_fields(pairs):
@@ -28,7 +29,7 @@ def campaign_catalog(raw):
     if len(raw) > 16000:
         raise ValueError("Campaign catalog exceeds its budget.")
     entries = json.loads(raw, object_pairs_hook=unique_fields)
-    if type(entries) is not list or len(entries) > 32:
+    if type(entries) is not list or len(entries) > MAX_CAMPAIGN_COMBINATIONS:
         raise ValueError("Invalid campaign catalog.")
     return frozenset(campaign_key(entry) for entry in entries)
 

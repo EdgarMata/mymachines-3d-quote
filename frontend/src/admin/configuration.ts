@@ -1,3 +1,5 @@
+import type { AnalyticsPreferences } from "./commercialOperations";
+
 const endpoint = "/api/admin/configuration";
 
 export type Machine = {
@@ -51,7 +53,7 @@ export type Configuration = {
   catalogue: Catalogue;
   machine_order: string[];
   integrations: { schema_version: 1 };
-  analytics: { schema_version: 1 };
+  analytics: { schema_version: 1; preferences?: AnalyticsPreferences | null };
   storage: { schema_version: 1 };
 };
 

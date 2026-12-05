@@ -13,11 +13,12 @@ import uuid
 
 from app.services.commercial_schema import migrate_delivery, migrate_leads
 from app.services.estimate_inputs import canonical_json, digest
-from app.services.private_sqlite import begin_immediate, private_sqlite, retry_busy_before_transaction
+from app.services.private_sqlite import begin_immediate, bound_report_queries, private_sqlite, retry_busy_before_transaction
 
 
 logger = logging.getLogger(__name__)
 SCHEMA_VERSION = 3
+DATABASE = "estimates.sqlite3"
 MAX_PAYLOAD_BYTES = 65536
 
 
@@ -31,8 +32,15 @@ class EstimateStore:
         self.settings = settings
 
     @contextmanager
-    def connect(self):
-        with private_sqlite(self.settings.storage_dir, "estimates.sqlite3") as connection:
+    def connect(self, *, readonly=False):
+        timeout = 0.025 if readonly else 0.1
+        with private_sqlite(self.settings.storage_dir, DATABASE, readonly=readonly, timeout=timeout) as connection:
+            if readonly:
+                bound_report_queries(connection)
+                if connection.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+                    raise ValueError("Unsupported commercial schema version.")
+                yield connection
+                return
             version = retry_busy_before_transaction(connection, lambda: self._configure_connection(connection))
             if version != SCHEMA_VERSION:
                 self._migrate(connection)

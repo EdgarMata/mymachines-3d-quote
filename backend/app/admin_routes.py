@@ -77,7 +77,8 @@ def authenticate(store, password, previous):
     return token
 
 
-def admin_router(settings, commercial_options, *, store=None, configuration=None):
+def admin_router(settings, commercial_options, *, store=None, configuration=None, operational_features=None,
+                 environment="development"):
     """Use require_session for protected reads and require_mutation for authenticated writes."""
     router = APIRouter(prefix="/admin", include_in_schema=False)
     store = (store or AdminStore(settings.directory)) if settings else None
@@ -152,4 +153,9 @@ def admin_router(settings, commercial_options, *, store=None, configuration=None
     from app.configuration_routes import configuration_router
 
     router.include_router(configuration_router(configuration, require_session, require_mutation))
+    if operational_features is not None:
+        from app.admin_operations import operational_router
+
+        router.include_router(operational_router(
+            operational_features, environment, settings.origin if settings else None, require_session))
     return router

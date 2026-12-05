@@ -8,9 +8,13 @@ import stat
 from itertools import islice
 from typing import Annotated
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
+from app.services.campaign_attribution import MAX_CAMPAIGN_COMBINATIONS, VALUE as CAMPAIGN_VALUE, campaign_key
 from app.services.commercial_config import CommercialConfig, SettingsModel, validate_commercial_config
+from app.services.commercial_features import (
+    MAX_ANALYTICS_DATABASE_BYTES, MAX_ANALYTICS_RETENTION, MIN_ANALYTICS_DATABASE_BYTES, MIN_ANALYTICS_RETENTION,
+)
 from app.services.estimate_inputs import digest
 from app.services.printing_config import PROJECT_ROOT
 
@@ -34,6 +38,36 @@ class ConfigurationInvalid(ValueError):
 
 class ReservedSection(SettingsModel):
     schema_version: Version
+
+
+CampaignSlug = Annotated[str, StringConstraints(pattern=f"^{CAMPAIGN_VALUE.pattern}$")]
+
+
+class Campaign(SettingsModel):
+    utm_source: CampaignSlug
+    utm_medium: CampaignSlug | None = None
+    utm_campaign: CampaignSlug | None = None
+    utm_content: CampaignSlug | None = None
+    utm_term: CampaignSlug | None = None
+
+
+class AnalyticsPreferences(SettingsModel):
+    measurement: bool
+    campaign_attribution: bool
+    campaigns: list[Campaign] = Field(max_length=MAX_CAMPAIGN_COMBINATIONS)
+    retention_seconds: int = Field(ge=MIN_ANALYTICS_RETENTION, le=MAX_ANALYTICS_RETENTION)
+    database_bytes: int = Field(ge=MIN_ANALYTICS_DATABASE_BYTES, le=MAX_ANALYTICS_DATABASE_BYTES)
+
+    @model_validator(mode="after")
+    def unique_campaigns(self):
+        keys = {campaign_key(campaign.model_dump(exclude_none=True)) for campaign in self.campaigns}
+        if len(keys) != len(self.campaigns):
+            raise ValueError("Campaign combinations must be unique.")
+        return self
+
+
+class AnalyticsSection(ReservedSection):
+    preferences: AnalyticsPreferences | None = None
 
 
 class Volume(SettingsModel):
@@ -80,7 +114,7 @@ class Configuration(SettingsModel):
     catalogue: Catalogue
     machine_order: list[MachineKey] = Field(min_length=1, max_length=32)
     integrations: ReservedSection
-    analytics: ReservedSection
+    analytics: AnalyticsSection
     storage: ReservedSection
 
     def ordered_catalogue(self):

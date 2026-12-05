@@ -1,4 +1,51 @@
-# Project status — 2026-12-04
+# Project status — 2026-12-05
+
+## MM-011E — integrations and analytics administration
+
+- The protected Integrations page shows effective development capabilities and
+  aggregate CRM, customer email and internal email queue states. Odoo email
+  acceptance means durable queue placement. SMTP and inbox evidence remain
+  with Odoo and the relay. The application cannot verify the worker heartbeat,
+  credential provisioning or live connectivity.
+- The protected Analytics report and Dashboard show retained consented
+  activity, with UTC intervals, version 1 counts and nullable activity ratios.
+  Reporting can distinguish disabled collection, missing storage and empty
+  results. Reports have bounded execution time and remain read-only.
+- The shared draft supports independent analytics and campaign attribution
+  preferences, up to 32 approved campaign tuples, retention and storage
+  limits. An active revision supplies reviewed non-secret values for an
+  approved, coordinated API and worker deployment. Effective runtime settings
+  still come from startup provisioning. Production public collection and
+  delivery restrictions remain in force.
+- Configuration SQLite remains at version 2, the configuration document at
+  version 1, commercial SQLite at version 3 and analytics SQLite at version 1.
+  Existing configuration revisions and commercial records keep their
+  original history. Worker credentials, installation bindings and private
+  storage paths stay outside portable revisions.
+- The five focused reporting and configuration tests passed against the final
+  backend image with a writable Docker volume. The frontend passed 26 tests.
+  Both Docker images built successfully, including TypeScript and Vite.
+  The pinned OrcaSlicer regression preserved the in-flight configuration
+  and historical receipt, with synthetic prices of EUR 10, EUR 27.25 and
+  EUR 10 across activation and rollback.
+- The complete `run_commercial_checks.py` procedure passed against the final
+  implementation images. It excluded all 28 private context canaries, verified
+  production configuration isolation, passed all 11 Nginx smoke tests and
+  repeated the real OrcaSlicer pricing update and rollback without rebuilding
+  the backend.
+- Chromium verified protected reports, the shared draft, generated campaign
+  URLs and Dashboard totals with synthetic data. Eight Light, Dark and mobile
+  previews are available outside Git.
+- The final review added exact day and MiB display and input conversions with
+  smaller units for irregular values. Production browser analytics stays
+  gated and reports flag omitted campaign groups. All 29 frontend tests and
+  12 focused backend tests passed. The full integration result above predates
+  these focused review changes.
+- Live diagnostics need a safe worker-side status mechanism. Rotate the Odoo
+  API key before its 2026-12-16 expiry. All existing
+  production, email relay and public privacy release gates remain pending
+  wherever they have not been independently satisfied.
+  [Administration](ADMINISTRATION.md) · [Commercial analytics](COMMERCIAL_ANALYTICS.md)
 
 ## MM-011D — managed OrcaSlicer profiles
 

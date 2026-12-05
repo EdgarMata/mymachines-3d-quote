@@ -129,6 +129,19 @@ schema-3-aware backend before either process opens the migrated datastore.
 
 ## Operator checks and replay
 
+The protected Integrations page reads aggregate delivery state from the
+existing schema-3 database. It distinguishes pending work, scheduled and due
+retries, active and expired leases, accepted or delivered work, and terminal
+or review outcomes. It reports only approved failure categories and aggregate
+retry times. The most recent recorded receipt is recent for 24 hours and stale
+afterwards. This reflects retained evidence. It does not establish a current
+worker heartbeat, provisioned key or reachable destination.
+
+The page has no replay, admission, suppression or connection test action.
+Keep the destination, installation binding and API key provisioned through
+the scoped private worker. Rotate the Odoo API key before its 2026-12-16 expiry
+and verify the bound destination through the approved operator procedure.
+
 The optional MM-010E synthetic development preview records a measurement
 after a consented request's delivery receipt has committed locally under
 its current lease. The analytics budget is separate, and a failed recording

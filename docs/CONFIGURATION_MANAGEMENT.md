@@ -43,7 +43,10 @@ existing commercial pricing schema. `catalogue` holds the printing defaults,
 machines, availability, materials, qualities and profile basenames.
 `machine_order` explicitly records selection priority when the default printer
 does not fit. The `integrations`, `analytics` and `storage` sections each
-contain only `schema_version: 1` for expansion in later milestones.
+start with `schema_version: 1`. Analytics accepts an optional typed
+`preferences` object. Leaving it absent preserves the canonical legacy
+document and its revision digest. The integrations and storage sections
+remain reserved.
 
 Validations cover exact pricing coverage for machines and materials, finite
 rates and positive technical dimensions, valid defaults, unique material
@@ -247,6 +250,10 @@ price before applying the minimum order. A target margin is a share of the
 selling price. A markup is a share of cost.
 
 MM-011D adds [versioned profile bundles](PRINT_PROFILE_MANAGEMENT.md),
-protected installation and technical qualification. MM-011E will add typed integration and
-analytics settings. MM-011F will extend storage, security and audit operation.
+protected installation and technical qualification. MM-011E adds typed
+analytics preferences and read-only integration status. The preferences follow
+the shared draft, audit and revision lifecycle. The deployment remains the
+runtime authority and integrates the approved values for both API and worker.
+Private paths, destination bindings and credentials stay outside configuration
+exports. MM-011F will extend storage, security and audit operation.
 The existing release gates remain in the [roadmap](ROADMAP.md).

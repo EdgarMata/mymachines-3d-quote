@@ -77,8 +77,10 @@ app = FastAPI(
 app.add_exception_handler(AdminDenied, denied_response)
 app.include_router(admin_router(
     load_admin_settings(api_settings.environment),
-    lambda: public_options(commercial_features),
+    lambda: public_options(commercial_features, readonly=True),
     configuration=configuration_store,
+    operational_features=lambda: commercial_features,
+    environment=api_settings.environment,
 ))
 app.add_exception_handler(RequestValidationError, validation_error)
 app.add_exception_handler(ResponseValidationError, response_error)

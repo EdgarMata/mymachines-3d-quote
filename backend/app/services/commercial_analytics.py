@@ -8,8 +8,8 @@ import re
 import sqlite3
 import time
 
-from app.services.campaign_attribution import approved_campaign
-from app.services.private_sqlite import private_sqlite
+from app.services.campaign_attribution import MAX_CAMPAIGN_COMBINATIONS, VALUE, approved_campaign
+from app.services.private_sqlite import bound_report_queries, private_sqlite
 
 
 SCHEMA_VERSION = 1
@@ -41,12 +41,12 @@ class AnalyticsStore:
         self.settings = settings
 
     @contextmanager
-    def connect(self, *, write=False):
-        if not available(self.settings):
+    def connect(self, *, write=False, reporting=False):
+        if (write or not reporting) and not available(self.settings):
             raise ValueError("Analytics preview is unavailable.")
         path = self.settings.analytics_storage_dir
         commercial = self.settings.storage_dir
-        if path == path.parent or (commercial and (path.is_relative_to(commercial) or commercial.is_relative_to(path))):
+        if path is None or path == path.parent or (commercial and (path.is_relative_to(commercial) or commercial.is_relative_to(path))):
             raise ValueError("Analytics requires independent private storage.")
         with private_sqlite(path, "analytics.sqlite3", timeout=0.025, readonly=not write) as db:
             if not write:
@@ -106,25 +106,48 @@ class AnalyticsStore:
             raise ValueError("Invalid reporting interval.")
         now = int(time.time()) if now is None else int(now)
         cutoff = now - self.settings.analytics_retention_seconds
-        with self.connect() as db:
-            rows = db.execute(
-                "SELECT event,source,medium,campaign,COUNT(*) FROM analytics_events "
-                "WHERE occurred_at>=? AND occurred_at<? GROUP BY event,source,medium,campaign "
-                "ORDER BY source,medium,campaign,event", (max(start, cutoff), end),
-            ).fetchall()
         counts = dict.fromkeys(EVENTS, 0)
-        groups = {}
-        for event, source, medium, campaign, count in rows:
-            counts[event] += count
+        groups = []
+        interval = (max(start, cutoff), end)
+        # A read transaction gives totals and campaign groups the same snapshot.
+        with self.connect(reporting=True) as db:
+            bound_report_queries(db)
+            db.execute("BEGIN")
+            for event, count in db.execute(
+                "SELECT event,COUNT(*) FROM analytics_events WHERE occurred_at>=? AND occurred_at<? "
+                "GROUP BY event", interval,
+            ):
+                if event in counts:
+                    counts[event] = count
             if by_campaign:
-                groups.setdefault((source, medium, campaign), dict.fromkeys(EVENTS, 0))[event] += count
+                counters = ",".join("SUM(event=?)" for _ in EVENTS)
+                groups = db.execute(
+                    f"SELECT source,medium,campaign,{counters} FROM analytics_events "
+                    "WHERE occurred_at>=? AND occurred_at<? GROUP BY source,medium,campaign "
+                    "ORDER BY (source='' AND medium='' AND campaign='') DESC, COUNT(*) DESC, source,medium,campaign LIMIT ?",
+                    (*EVENTS, *interval, MAX_CAMPAIGN_COMBINATIONS + 2),
+                ).fetchall()
+        campaigns = []
+        named = 0
+        truncated = False
+        for source, medium, campaign, *values in groups:
+            dimensions = (source, medium, campaign)
+            if any(dimensions):
+                if not source or not all(isinstance(part, str) and (not part or VALUE.fullmatch(part)) for part in dimensions):
+                    truncated = True
+                    continue
+                named += 1
+                if named > MAX_CAMPAIGN_COMBINATIONS:
+                    truncated = True
+                    continue
+            group = dict(zip(EVENTS, values))
+            campaigns.append({"source": source or None, "medium": medium or None, "campaign": campaign or None,
+                              "counts": group, "ratios": ratios(group)})
         return {
             "version": SCHEMA_VERSION, "from": start, "to_exclusive": end,
             "retained_from": cutoff, "counts": counts, "ratios": ratios(counts),
-            **({"campaigns": [
-                {"source": key[0] or None, "medium": key[1] or None, "campaign": key[2] or None,
-                 "counts": group, "ratios": ratios(group)} for key, group in groups.items()
-            ]} if by_campaign else {}),
+            **({"campaigns": campaigns} if by_campaign else {}),
+            **({"campaigns_truncated": True} if truncated else {}),
         }
 
 

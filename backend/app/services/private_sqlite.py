@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import os
 import sqlite3
 import stat
-from time import sleep
+from time import monotonic, sleep
 
 
 def retry_busy_before_transaction(connection, operation):
@@ -21,6 +21,11 @@ def retry_busy_before_transaction(connection, operation):
 
 def begin_immediate(connection):
     retry_busy_before_transaction(connection, lambda: connection.execute("BEGIN IMMEDIATE"))
+
+
+def bound_report_queries(connection):
+    deadline = monotonic() + 0.25
+    connection.set_progress_handler(lambda: monotonic() >= deadline, 2000)
 
 
 @contextmanager

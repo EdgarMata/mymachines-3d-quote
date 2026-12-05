@@ -142,7 +142,7 @@ def capacity(connection, settings):
     return count, stored
 
 
-def public_options(settings):
+def public_options(settings, *, readonly=False):
     from app.services.estimate_store import EstimateStore
     disabled = {"email_estimate": False, "manufacturing_quote": False,
                 "analytics": commercial_analytics.available(settings),
@@ -150,7 +150,8 @@ def public_options(settings):
     if not preview_enabled(settings):
         return disabled
     try:
-        with EstimateStore(settings).connect() as connection:
+        store = EstimateStore(settings)
+        with (store.connect(readonly=True) if readonly else store.connect()) as connection:
             count, stored = capacity(connection, settings)
             pages = connection.execute("PRAGMA page_count").fetchone()[0]
             free = connection.execute("PRAGMA freelist_count").fetchone()[0]

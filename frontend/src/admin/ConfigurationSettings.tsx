@@ -6,9 +6,10 @@ import MachinesSettings from "./MachinesSettings";
 import MaterialsSettings from "./MaterialsSettings";
 import PricingSettings from "./PricingSettings";
 import PrintProfiles from "./PrintProfiles";
+import AnalyticsSettings from "./AnalyticsSettings";
 import { FormError } from "./SettingsFields";
 
-export type SettingsSection = "machines" | "materials" | "pricing" | "print-profiles";
+export type SettingsSection = "machines" | "materials" | "pricing" | "print-profiles" | "analytics";
 export type SectionEditorProps = {
   configuration: Configuration;
   editable: boolean;
@@ -20,10 +21,11 @@ function getEditorState(signal?: AbortSignal) {
   return call<ConfigurationEditorState>("?editor=true", undefined, undefined, "GET", signal);
 }
 
-export default function ConfigurationSettings({ section, csrf, onUnsafeToLeave }: {
+export default function ConfigurationSettings({ section, csrf, onUnsafeToLeave, applicationOrigin = "" }: {
   section: SettingsSection;
   csrf: string;
   onUnsafeToLeave: (value: boolean) => void;
+  applicationOrigin?: string;
 }) {
   const [state, setState] = useState<ConfigurationEditorState | null>(null);
   const [error, setError] = useState("");
@@ -151,6 +153,8 @@ export default function ConfigurationSettings({ section, csrf, onUnsafeToLeave }
     {section === "materials" && <MaterialsSettings key={editorKey} {...editorProps}
       profiles={state.filament_profiles} />}
     {section === "pricing" && <PricingSettings key={editorKey} {...editorProps} />}
+    {section === "analytics" && <AnalyticsSettings key={editorKey} {...editorProps} applicationOrigin={applicationOrigin}
+      activePreferences={state.active_configuration.analytics.preferences} />}
     {section === "print-profiles" && (state.managed_profiles
       ? <PrintProfiles key={editorKey} {...editorProps} csrf={csrf} draftToken={draft?.token} />
       : <section className="admin-card"><h2>Managed profiles are disabled</h2>

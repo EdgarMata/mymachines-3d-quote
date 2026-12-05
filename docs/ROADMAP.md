@@ -70,7 +70,10 @@ estimates alongside MyMachines lead generation.
   and immutable profile bundles for managed configuration. See
   [Print profile management](PRINT_PROFILE_MANAGEMENT.md) for the initial
   supported OrcaSlicer preset policy and rollout qualification.
-- **MM-011E:** Integrations, analytics reporting and approved campaign management.
+- **MM-011E:** Protected integration evidence and outbox summaries, private
+  analytics reports and revisioned preferences for approved campaigns. Applying
+  approved analytics preferences requires coordinating the API and worker
+  deployment. Existing collection and activation gates still apply.
 - **MM-011F:** Storage, Security and Audit.
 - **MM-011G:** Final validation and approved consolidated deployment.
 
@@ -79,6 +82,12 @@ Configuration History comparison easier to review. Show human-readable field
 names, relevant units and clearly labelled previous and proposed values.
 Present newly added machines and materials in compact summaries. Keep the
 technical JSON comparison available for advanced review.
+
+For MM-011G or a later administration refinement, add a compact integration
+queue overview and 7-, 30- and 90-day analytics presets. Add time-series charts
+when enough activity has been recorded to support them. Design a safe worker
+heartbeat and scoped live connectivity diagnostics that keep destination
+credentials in the worker.
 
 #### Future print profile compatibility
 
@@ -101,6 +110,12 @@ provisioning and private deployment prerequisites.
 
 The settings milestone does not waive pending security, licensing, price/profile
 qualification or private VPS resilience gates.
+
+Rotate the Odoo worker API key before its 2026-12-16 expiry. Apply approved
+analytics settings through a coordinated API and worker deployment. Public
+activation still requires [consent, withdrawal and erasure](COMMERCIAL_ANALYTICS.md#future-integrations-and-release-gates)
+and [mailbox ownership, abuse and automated admission controls, relay privacy,
+controlled SMTP rejection and Gmail and Outlook rendering](TRANSACTIONAL_EMAIL.md#public-release-gates).
 
 ### MM-012 and MM-013 before public launch
 
@@ -156,6 +171,14 @@ Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commerc
   workspace and lacked OrcaSlicer. Its native estimate test could not qualify
   slicing or establish a regression. The native AMD64 and ARM64 CI jobs use
   the backend image with OrcaSlicer for integration coverage.
+- **Production slicing under contention.** In MM-011E, the first local run of
+  `test_real_quote_pins_revision_and_historical_receipt_across_activation`
+  reached the existing OrcaSlicer timeout during observed host I/O pressure.
+  Repeating that test in isolation and the complete Docker integration run
+  succeeded with their original timeout and assertions. The local observation
+  does not establish a cause or qualify production resource contention.
+  Measure latency and timeout rates under representative concurrent load and
+  storage activity during production qualification.
 - **Commercial SQLite lease contention.** The lease-fencing test exhausted
   the 100 ms busy wait on the local container's writable filesystem before
   and after MM-010E, and later in CI run `47322136804` on tmpfs. The CI
@@ -172,7 +195,7 @@ Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commerc
   passed 50/50 on restricted tmpfs with the fix. Production qualification
   still requires representative concurrent capture, cleanup and delivery
   on the deployment volume, with lock wait and transaction duration
-  measurements.
+  measurements and recovery after storage or worker interruption.
 - Existing frontend lint failure: `react-hooks/set-state-in-effect` in the model-analysis effect of `frontend/src/App.tsx`. Reproduced from the pre-MM-003 `HEAD`; resolve in a focused viewer/state refactor without disabling lint rules. It is unrelated to concurrency/timeout error handling.
 - MM-006 limits ingress rates/active requests and inactive uploads, but continuously slow bodies can occupy slots indefinitely. NPM may buffer before frontend controls apply; actual edge controls require deployment review. Partial-header attacks, NAT/shared budgets, IPv6 rotation, multi-instance budgets and distributed starvation remain limitations. No absolute upload deadline, disk quota, authentication or DDoS guarantee is added.
 - No hard total request or geometry-processing timeout. Cancellation cannot forcibly stop a Python worker thread.

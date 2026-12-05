@@ -154,13 +154,64 @@ intervals. The version 1 report returns the selected boundaries and retention
 cutoff as Unix seconds, counts keyed by event name, nullable ratios and optional
 campaign groups with the same counts and ratios.
 
-MM-011 can use that contract behind administrator authentication and manage the
-typed switches, storage budget, retention and catalog described above. Require
-authorized operators to approve catalog entries for non-identifying labels,
-validate complete combinations and record catalog changes in the panel audit.
-Catalog edits apply to later matching. Existing aggregate rows retain the
-dimensions approved at collection. The private CLI remains the current
-operator access path.
+### Protected browser reporting
+
+`GET /api/admin/analytics/report` requires an administration session and
+returns `Cache-Control: no-store`. Supply `from` and `to` as whole Unix seconds,
+with an exclusive end. The browser presents inclusive UTC calendar dates.
+An interval can span up to 90 days and end no later than the next UTC day
+boundary in the browser. The API accepts an end at most 24 hours ahead.
+`by_campaign=true` includes up to 32 recorded named groups by event volume
+and an unattributed group when present. `campaigns_truncated` indicates
+groups omitted by the result limit or unsafe stored dimensions. Report totals
+include all retained events in the interval.
+
+The response contains the version 1 report under `report`, an independent
+effective collection status under `runtime`, and a report `status` of
+`ready`, `empty`, `unavailable` or `failed`. In development, reports read an
+existing private database even when collection is disabled. Read-only reporting
+does not create a missing database. Aggregation holds a short read transaction
+with a query deadline and bounded result size. Production browser reporting
+remains gated because the current ledger cannot certify the provenance of a
+copied preview database. Keep preview storage separate from production. The
+private CLI remains available for explicitly selected datasets.
+
+### Revisioned preferences and deployment ownership
+
+In Analytics, edit the independent measurement and attribution preferences,
+retention, database budget and complete campaign tuples. Each tuple requires
+the source and supports all five existing UTM fields. Only approved
+non-identifying labels belong in the catalogue. Landing previews use the
+configured administration origin and the public quotation route.
+The form and effective settings preferentially show days and MiB, with smaller
+units when needed to preserve precision. The document and deployment contract
+use whole seconds and bytes.
+
+Save edits to the shared draft, validate it and activate it in Configuration
+History. The version-1 configuration document adds optional
+`analytics.preferences` without changing the SQLite schemas or legacy
+revision digests. Saving or activating a revision leaves the startup settings
+of both processes in place.
+
+For a separately approved deployment, use this operator procedure.
+
+1. Verify the active revision and copy its five non-secret deployment values
+   from Analytics. Record the previous values and review the team's release
+   gates and retention and budget implications before applying any changes.
+2. Set the same values for the API and the worker through the existing private
+   deployment configuration. Privately provision the shared analytics storage
+   and verify its ownership and isolation from other stores. Keep production
+   collection and attribution gated.
+3. Coordinate the approved restart of both processes. Check the deployed
+   settings in Analytics and compare the worker startup configuration privately.
+   Keep both processes on the same settings. If verification fails, restore
+   the previous settings together and verify them after restarting.
+
+Catalogue updates apply to future matching after deployment. Existing
+commercial attribution and aggregate rows retain the dimensions approved at
+collection. The production hard gates and independent visitor consent continue
+to apply. Apply retention and budget changes with the private database and
+backup policy in view, since a smaller budget can make later writes unavailable.
 
 ## Future integrations and release gates
 
