@@ -26,9 +26,10 @@ require separate qualification. The remaining MM-008B tests are pending.
 
 Production remains on the previously approved private rollout. The quotation
 engine and optional commercial features are implemented. MM-011A through
-MM-011F are complete at development level. MM-011G is the next milestone and
-its consolidated private deployment qualification is pending. MM-008B soak
-and remaining boundary tests are also pending. Public launch requires
+MM-011F are complete at development level. The MM-011G.1 preflight plan is
+ready. MM-011G.2 read-only inventory awaits approval and consolidated private
+deployment qualification is pending. MM-008B soak and remaining boundary
+tests are also pending. Public launch requires
 separate approval. [Current baseline and validation](PROJECT_STATUS.md#current-baseline)
 
 - **MM-010A — Commercial Integration Architecture:** approved direct FastAPI-to-Odoo
@@ -77,18 +78,20 @@ separate approval. [Current baseline and validation](PROJECT_STATUS.md#current-b
   audit view and revisioned storage preferences. See
   [Storage and security administration](STORAGE_AND_SECURITY_ADMINISTRATION.md).
 - **MM-011G:** Final validation and approved consolidated deployment.
-  Qualify the [consolidated private deployment prerequisites](STORAGE_AND_SECURITY_ADMINISTRATION.md#prerequisites-for-consolidated-private-deployment)
-  before deployment, including recovery, storage headroom, private operator
-  access and preservation of CRM and email receipts. Odoo API key rotation
-  before 2026-12-16 remains a separate operational requirement.
+  Follow the [consolidated private deployment qualification plan](MM011G_DEPLOYMENT_QUALIFICATION.md),
+  starting with the separately authorized MM-011G.2 read-only inventory.
+  Qualify private HTTPS and operator access, persistent storage, profile
+  migration, recovery, and preservation of CRM and email receipts before the
+  maintenance window. Odoo API key rotation before 2026-12-16 remains a
+  separate operational requirement.
 
-During MM-011G or a later administration usability refinement, make the
+In a later administration usability refinement, make the
 Configuration History comparison easier to review. Show human-readable field
 names, relevant units and clearly labelled previous and proposed values.
 Present newly added machines and materials in compact summaries. Keep the
 technical JSON comparison available for advanced review.
 
-For MM-011G or a later administration refinement, add a compact integration
+In a later administration refinement, add a compact integration
 queue overview and 7-, 30- and 90-day analytics presets. Add time-series charts
 when enough activity has been recorded to support them. Design a safe worker
 heartbeat and scoped live connectivity diagnostics that keep destination
@@ -221,10 +224,13 @@ Odoo Sales beyond the MM-010 CRM scope; customer/order portal; validated commerc
 The MM-011A lockfile produced 13 package findings in `npm audit --json`
 (9 moderate, 3 high, 1 critical). The `--omit=dev` report retained only
 `cross-spawn`. npm reports remediation available for all 13 entries.
+The MM-011G.1 refresh returned the same counts and added an advisory range
+that raises the `cross-spawn` remediation floor.
+[Deployment artifact review](MM011G_DEPLOYMENT_QUALIFICATION.md#dependency-and-license-decisions)
 
 | Affected package | Exposure | Candidate remediation for dependency review |
 | --- | --- | --- |
-| `cross-spawn` 7.0.6 (critical) | Production dependency graph through `@react-three/drei` → `cross-env`, also used by ESLint. The reported process-spawning risks apply on Windows. | Resolve to 7.1.0 or later within the supported 7.x range and verify the resulting lockfile. [Critical advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [high advisory](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) |
+| `cross-spawn` 7.0.6 (critical) | Production dependency graph through `@react-three/drei` → `cross-env`, also used by ESLint. The reported process-spawning risks apply on Windows. | Resolve to 7.1.1 or later within the supported 7.x range and verify the resulting lockfile. [Critical advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [high advisory](https://github.com/advisories/GHSA-m6qr-m48x-3xhh), [advisory through 7.1.0](https://github.com/advisories/GHSA-w3gc-668g-rf8f) |
 | `vite` 8.3.1 (high) | Development server and editor integration. The production container serves static assets with Nginx. | Update to at least 8.3.3 in the 8.3 branch and retest the development server and production build. [Vite advisory](https://github.com/advisories/GHSA-9jrq-w75r-8gcw) |
 | `source-map-js` 1.2.1 (high) | Build tooling through PostCSS. | Resolve to 1.2.2 or later. [Advisory](https://github.com/advisories/GHSA-68fv-2mgg-jv7q) |
 | `zod` 4.6.5 (high) | Development tooling through `eslint-plugin-react-hooks`. | Resolve to 4.6.6 or later. [Advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) |

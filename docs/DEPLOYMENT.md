@@ -58,6 +58,12 @@ image, including content checks to reject a misleading SPA fallback. The existin
 native AMD64/ARM64 CI driver runs this regression without workflow changes.
 
 ## Private testing without publishing images
+
+The [MM-011G qualification plan](MM011G_DEPLOYMENT_QUALIFICATION.md) covers
+the consolidated private administration rollout, including read-only inventory,
+trusted HTTPS, state preservation and isolated recovery evidence. Each
+operational stage requires its own approval.
+
 For the prepared MM-008B sequence, use the
 [private ARM64 runbook](MM008B_PRIVATE_VALIDATION.md): installed-version capture,
 shared-service baseline, preserved images/configuration, native local builds,

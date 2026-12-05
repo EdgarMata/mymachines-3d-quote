@@ -3,8 +3,9 @@
 ## Current baseline
 
 - **Implemented.** The quotation engine, optional commercial features and
-  MM-011A through MM-011F are complete at development level. MM-011G is the
-  next milestone and consolidated private deployment qualification is pending.
+  MM-011A through MM-011F are complete at development level. The MM-011G.1
+  preflight plan is ready. Read-only production inventory and consolidated
+  private deployment qualification are pending.
 - **Validated.** The MM-011F implementation baseline is commit
   `a9b6afa790f25adcf796b64c0ccc90bd39818baa`. Local validation is recorded below.
   The AMD64, ARM64 and Odoo addon and commercial delivery jobs all passed.
@@ -14,6 +15,23 @@
   Public commercial forms, transactional email and analytics remain disabled.
   Public launch requires separate qualification and approval.
   [Roadmap](ROADMAP.md)
+
+## MM-011G.1 — consolidated deployment preflight
+
+- Verified the documentation baseline `ef8df04f1d577296ab584d690463db84f9c6e10f`
+  against the GitHub `main` ref and confirmed CI on the approved implementation.
+  Validated local Compose rendering for development and production, each with
+  and without the delivery overlay using placeholder inputs.
+- Prepared the [private deployment qualification plan](MM011G_DEPLOYMENT_QUALIFICATION.md)
+  covering artifacts, restricted administration ingress, storage and profile
+  migration, recovery and reconciliation, and a staged rollout. The inner
+  Nginx HTTP listener's scheme forwarding requires qualification with the
+  actual outer TLS terminator and ASGI proxy trust before enabling administration.
+- The live topology, deployed versions, headroom and existing recovery
+  evidence await the separately authorized MM-011G.2 read-only inventory.
+  The plan requires isolated persistent-volume testing and restoration before
+  rollout. Odoo key rotation before 2026-12-16 remains a separate operation.
+  Production and the existing activation gates were left in place.
 
 ## MM-011F — storage, security and audit administration
 
