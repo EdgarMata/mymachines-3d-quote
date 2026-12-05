@@ -27,10 +27,13 @@ addon alone does not dispatch these events or open the production request forms.
    account tooling and an approved private administrator procedure if the
    portal has no key-management UI. In Odoo 18's controlled server shell a
    privileged operator can use the native
-   `env["res.users.apikeys"].with_user(technical_user).sudo()._generate(None, description, expiry)`
-   helper (UTC expiration datetime). Transfer the returned secret directly to
-   the worker's secret store and avoid interactive output/history, logs and
-   tickets. Use private HTTPS, and rotate or revoke the key through Odoo.
+   `env["res.users.apikeys"].with_user(technical_user).sudo()._generate("rpc", description, expiry)`
+   helper with an approved UTC expiration datetime. Transfer the returned
+   secret directly into the worker's secret store through a private
+   non-interactive channel. Keep it out of terminal output, history, logs and
+   tickets. Preserve the existing RPC scope and identity when rotating, and
+   revoke the previous key through Odoo only after verifying the replacement.
+   [Controlled rotation procedure](MM011G_DEPLOYMENT_QUALIFICATION.md#separate-odoo-api-key-rotation)
 4. In **Settings → 3D Quote Integration → Installations**, create a mapping
    using the company, sales team and technical user. Persist the generated
    32-character installation reference in the worker's configuration, separately

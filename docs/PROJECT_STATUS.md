@@ -4,8 +4,8 @@
 
 - **Implemented.** The quotation engine, optional commercial features and
   MM-011A through MM-011F are complete at development level. The MM-011G.1
-  preflight plan is ready. Read-only production inventory and consolidated
-  private deployment qualification are pending.
+  preflight plan is committed. MM-011G.2A read-only inventory is complete.
+  Isolated qualification and the consolidated private deployment are pending.
 - **Validated.** The MM-011F implementation baseline is commit
   `a9b6afa790f25adcf796b64c0ccc90bd39818baa`. Local validation is recorded below.
   The AMD64, ARM64 and Odoo addon and commercial delivery jobs all passed.
@@ -15,6 +15,49 @@
   Public commercial forms, transactional email and analytics remain disabled.
   Public launch requires separate qualification and approval.
   [Roadmap](ROADMAP.md)
+
+## Operational maintenance — Odoo worker API key rotation
+
+- Rotated the production CRM worker's RPC-only key for the same Portal
+  identity on 2026-12-05, keeping the installation scope, gateway, destination
+  binding and temporary lifetime policy. The replacement uses the existing
+  worker-only mount. Its exact expiry is in the restricted operations record.
+- Authenticated an existing CRM receipt lookup over the private HTTPS route
+  before resuming the worker. The existing worker was healthy 26.4 seconds
+  after the pause request. Verified the new bind mount, revoked only the old
+  key, and repeated the receipt lookup from the live worker. Removed the
+  temporary protected recovery copy.
+- Both CRM receipts and all three sent email receipts were preserved,
+  including the original mail content, Message-IDs and policies. Both held
+  email events remained unattempted. No new CRM records, contacts, receipts
+  or mail queue entries were observed during the window. Quote, Odoo and
+  unrelated services stayed running.
+- Track the next expiry and obtain separate approval for its renewal. The
+  isolated qualification and existing activation requirements remain pending.
+  [Credential rotation procedure](MM011G_DEPLOYMENT_QUALIFICATION.md#separate-odoo-api-key-rotation)
+
+## MM-011G.2A — read-only production inventory
+
+- Confirmed the private quotation stack on native ARM64 with OrcaSlicer
+  2.4.2, a healthy delivery worker and Odoo 18 with addon `18.0.2.0.2`.
+  Two CRM receipts match across the source and destination. Three email
+  receipts have native state `sent`, and both historical email events remain
+  held. The inventory used metadata and aggregate checks without enabling
+  features or initiating delivery.
+- Confirmed external HTTPS and the existing authentication gate. The inner
+  HTTP proxy rewrites the upstream scheme to HTTP. Explicit edge header
+  normalization, trusted proxy peers and bounded login buffering must be
+  qualified before enabling administration.
+- Commercial SQLite remains at schema 3 on persistent local storage.
+  Observed headroom supports isolated testing of the proposed defaults.
+  Persistent contention, peak writes and real slicer resource usage remain
+  unqualified, as does a combined restore of all target stores and associated
+  destination evidence. Existing backup and earlier restore evidence are
+  available for comparison.
+- Verified the then-current credential expiry date of 2026-12-16 through
+  Odoo metadata. The separate rotation is recorded above. The
+  [isolated qualification procedure](MM011G_DEPLOYMENT_QUALIFICATION.md#mm-011g2b-isolated-qualification-procedure)
+  is authorized. The inventory made no production changes.
 
 ## MM-011G.1 — consolidated deployment preflight
 
@@ -27,11 +70,8 @@
   migration, recovery and reconciliation, and a staged rollout. The inner
   Nginx HTTP listener's scheme forwarding requires qualification with the
   actual outer TLS terminator and ASGI proxy trust before enabling administration.
-- The live topology, deployed versions, headroom and existing recovery
-  evidence await the separately authorized MM-011G.2 read-only inventory.
-  The plan requires isolated persistent-volume testing and restoration before
-  rollout. Odoo key rotation before 2026-12-16 remains a separate operation.
-  Production and the existing activation gates were left in place.
+- The documentation-only preflight was published as commit `9590327`.
+  [CI run 47515619339](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47515619339)
 
 ## MM-011F — storage, security and audit administration
 
@@ -54,8 +94,8 @@
 - Security shows the effective backend controls, aggregate administrator
   sessions and paginated immutable configuration operations. The private
   operator commands remain authoritative for provisioning and revocation.
-  Production release gates and the Odoo key rotation deadline of 2026-12-16
-  remain in force.
+  Production release gates and the separate Odoo credential lifecycle
+  continue to apply.
 - The writable-volume regression run passed 80 tests. An exact 50 MiB
   synthetic STL passed upload and manufacturing capture. A second capture
   against a 64 MiB page budget failed atomically and preserved the original
@@ -116,8 +156,7 @@
   gated and reports flag omitted campaign groups. All 29 frontend tests and
   12 focused backend tests passed. The full integration result above predates
   these focused review changes.
-- Live diagnostics need a safe worker-side status mechanism. Rotate the Odoo
-  API key before its 2026-12-16 expiry. All existing
+- Live diagnostics need a safe worker-side status mechanism. All existing
   production, email relay and public privacy release gates remain pending
   wherever they have not been independently satisfied.
   [Administration](ADMINISTRATION.md) · [Commercial analytics](COMMERCIAL_ANALYTICS.md)

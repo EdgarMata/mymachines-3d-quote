@@ -1,7 +1,7 @@
 # MM-011G — Consolidated private deployment qualification
 
-MM-011G.1 prepares the plan. MM-011G.2 requires separate approval for a
-read-only inventory. Isolated qualification, production changes and public
+MM-011G.1 prepared the plan. MM-011G.2A completed the authorized read-only
+inventory. MM-011G.2B isolated qualification, production changes and public
 activation each require their own authorization. Keep evidence, identifiers,
 private paths, network topology, pricing, configuration and backups in the
 operator's private records.
@@ -39,7 +39,7 @@ operator's private records.
 | Persistence and settings | Keep the existing commercial store. Provision separate private admin and managed configuration stores. Keep optional analytics storage independent if already required for approved evidence. Review API and worker settings together. |
 | Administration and profiles | Provision the private operator and explicitly stage managed configuration and the immutable library before enabling their switches. Preserve effective private prices and exact profile bytes. |
 | Operations pages | Verify protected Integrations, Storage, Security and audit reporting. The Analytics page shows effective gates. Production browser analytics reporting remains unavailable by design, even if a preview database exists. Leave measurement and attribution disabled. |
-| Odoo | Repository addon `18.0.2.0.2` matches the historically installed version. No addon change is required by this baseline. Verify the installed version, private RPC allowlist, receipt contracts, installation scope and email profile in MM-011G.2. Investigate discrepancies before rollout. An Odoo upgrade would require its own approval. |
+| Odoo | The installed addon `18.0.2.0.2` matches the target contracts. Preserve the existing installation scope, private RPC gateway and disabled email profile. Prove the candidate worker against the same addon release in isolation. An Odoo upgrade would require its own approval. |
 
 Use [development Compose](../docker-compose.yml) for local work. It builds
 from source and publishes development ports on the host. For the private
@@ -65,7 +65,7 @@ image nor authorizes use of that workflow. See the
 [OrcaSlicer source and checksums](../third_party/orcaslicer/SOURCE.md) and
 [Docker image digests](https://docs.docker.com/dhi/explore/security-concepts/digests/).
 
-## MM-011G.2 read-only inventory
+## MM-011G.2A read-only inventory
 
 Record the following in a restricted operator log. Mark unavailable evidence
 as unknown and defer write-dependent checks to a separately approved stage.
@@ -105,6 +105,46 @@ or recovery operation to a separately approved stage. Avoid reading or
 printing credential contents, raw request or message data, environment dumps
 and customer-specific records. Do not copy production data or secrets out of
 the host under the inventory authorization.
+
+### Sanitized inventory findings
+
+- The running frontend, API and worker share an older approved ARM64
+  application revision. The backend build metadata confirms OrcaSlicer 2.4.2.
+  The quote frontend serves static assets, the API responds to `/options`,
+  both Odoo portals responded to static HTTPS checks, and the worker reports
+  healthy. The retained prior image set is a rollback candidate. It needs a
+  compatibility rehearsal with the selected recovery state.
+- The quote origin redirected HTTP to a valid HTTPS endpoint and required
+  authentication for the frontend and API. NPM terminates TLS and the HTTP
+  application listener sends its own scheme to ASGI. Existing outer header
+  handling and proxy trust require explicit review for the quotation vhost
+  before using forwarded scheme or client identity for administration. Keep
+  the private access restriction and enforce bounded sign-in request buffering
+  at the relevant proxy layers. The application services expose no host ports.
+- The shared commercial store uses local persistent Linux storage with
+  owner-only permissions and schema 3. The deployed release's effective 32 MiB
+  payload and 64 MiB main-file budgets are below the proposed 256/512 MiB
+  budgets. The API and worker currently use the same commercial limits.
+  Observed filesystem and memory headroom are point-in-time. Qualify SQLite
+  locking, multipart spooling, journal and backup growth, proxy buffering and
+  real slicing before approving new limits or shared-host capacity.
+- Odoo 18 has addon `18.0.2.0.2`. The checked installed source matches the
+  target CRM and email contracts. Both CRM receipts matched across the
+  source and scoped destination. All three native email receipts had state
+  `sent`, with two historical source email events held and unadmitted.
+  Preserve the destination, role and original policy evidence. No test RPC
+  delivery, sign-in or email admission was performed.
+- Current backup artifacts and their manifest cover the Odoo database and
+  filestore. A separate earlier restore is documented and has successful
+  verification markers. The newest set was inventoried by metadata. Its
+  restore and a current combined quotation and Odoo recovery point remain
+  unverified. Retain the prior SQLite checkpoint and image rollback targets.
+- Implementation CI exposes native frontend and backend SPDX inventories,
+  including ARM64 image identifiers. A deployable matching set and complete
+  provenance are still required. The worker needs its own native artifact
+  inventory and SBOM. The packaged slicer and native dependencies need
+  corresponding source review tied to the exact artifacts. Keep coverage and
+  image security disposition distinct from the npm audit.
 
 ## Private administration and trusted HTTPS
 
@@ -345,6 +385,63 @@ identified risk.
 | Worker destination | Verify private RPC scope, certificate trust, unchanged installation/destination binding and the worker's local heartbeat. Use existing scoped receipt evidence or a separately approved read-only lookup. Exercise lost-response reconciliation and mismatch review against the synthetic destination. |
 | Feature gates and service health | Confirm anonymous quotation and the approved private CRM operation remain available, both Odoo portals and other services stay healthy, and intended private management is reachable only through the authorized path. Confirm public forms, manufacturing requests, mail, production analytics, attribution and marketing stay disabled. |
 
+## MM-011G.2B isolated qualification procedure
+
+Start only after explicit approval. Qualify on a separate Linux host or VM
+with native ARM64 and a writable local ext4 bind volume with equivalent
+permissions and locking. An AMD64 run can provide functional evidence but
+leaves ARM64 resource and artifact qualification open. Use the approved
+source with a recorded immutable image set, or build that set outside
+production under the isolated authorization. Record base images, platform,
+checksums, SBOMs and runtime limits. Establish egress isolation before
+starting services. Runtime networks must reach only the isolated peers and
+test clients, with no route to production Odoo or external delivery services.
+Use dedicated test certificates, credentials, data stores and mounts. The
+optional isolated Odoo/PostgreSQL destination must use synthetic state and
+no SMTP transport outside that environment.
+
+1. Seed a schema 3 commercial store with synthetic CRM and email receipts,
+   held events, a retained STL and an ambiguous prior delivery for recovery.
+   Use synthetic private pricing and approved redistributable test profile
+   bytes for bootstrapping. Compare the legacy JSON quote baseline against
+   managed schema 1 and then schema 2. Test exact-byte profile and configuration
+   activation and rollback with the real slicer, including a quote pinned
+   before activation.
+2. Exercise the existing lease-fencing and contended-finish checks on the
+   persistent bind mount. Run API capture, bounded retention cleanup and
+   delivery in separate processes. Require preserved leases, durable matching
+   receipts and controlled errors within the existing timeouts, including
+   reconciliation after an uncertain result. Record SQLite sidecars, page peaks
+   and separate CPU, RSS and temporary storage measurements for the API, worker,
+   slicer and proxies.
+3. Run a synthetic 50 MiB valid STL through the isolated ingress in development
+   preview with the target limits. Verify the exact retained payload, atomic
+   capacity rejection and ordinary and high-cost real slicing. Exercise
+   cancellation or a controlled restart with a live workspace and stale
+   scratch data. Verify lease-aware cleanup and measure multipart spooling,
+   tmpfs and cgroup peaks with production-equivalent limits. Keep the preview
+   profile isolated from the production-mode HTTPS checks.
+4. Bring up the proposed private HTTPS chain with locally trusted test TLS and
+   the candidate in production mode. Verify the authentication gate and lack
+   of direct route exposure, explicit peer trust and forwarding, HTTPS cookies,
+   exact Origin and CSRF, session expiry and revocation, and login size and
+   rate limits. Check duplicated or unexpected forwarding metadata stays
+   ineffective at an untrusted ingress. Production feature gates must stay off.
+5. Quiesce the synthetic writers and rehearse a consistent backup and restore
+   of the private stores and matching destination data and filestore. Compare
+   permissions, schemas, integrity, exact profile and commercial payload bytes,
+   retained requests, receipt state and held events. Start the compatible
+   rollback target and exercise recovery with a post-checkpoint receipt, an
+   ambiguous lease and a mismatched destination. Compare records before any
+   replay. Require exact quote/profile rollback and no duplicate deliveries.
+   Revoke restored admin sessions before allowing access.
+
+Keep raw logs and measurements private and record pass/fail by the existing
+qualification matrix. These tests require no production copy. If a later
+check specifically needs actual retained data, state which records cannot be
+represented synthetically and seek separate approval for the minimum isolated
+copy, its handling and removal before proceeding.
+
 ## Dependency and license decisions
 
 A read-only refresh of `npm audit --json` against the approved frontend
@@ -396,33 +493,40 @@ evidence that an artifact's obligations are met.
 
 ## Separate Odoo API key rotation
 
-The existing key is due to expire on **2026-12-16**. Schedule a separate
-rotation and authorize it independently of the quote/admin deployment. Check
-expiry and identity metadata without reading the current secret. Preserve the
-same dedicated Portal identity, installation, company and sales team, private
-HTTPS RPC gateway and worker-only secret mount. The worker's destination
-fingerprint is derived from the origin, database and installation reference.
-Key replacement must keep those values and the frozen queue/email bindings.
+The production CRM worker key was rotated on 2026-12-05 through separately
+approved maintenance. The replacement kept the previous key's RPC-only scope
+and 14-day lifetime. The exact expiry and next renewal date belong in the
+restricted operational record. The original key was revoked after the
+existing receipt and worker health checks passed. Quote and Odoo services
+stayed running. [Operational status](PROJECT_STATUS.md#operational-maintenance--odoo-worker-api-key-rotation)
+
+For each rotation, preserve the dedicated Portal identity, installation,
+company and sales team, private HTTPS RPC gateway and worker-only secret
+mount. The worker's destination fingerprint is derived from the origin,
+database and installation reference. Keep those values, the previous key's
+scope and the frozen queue and email bindings.
 
 1. With specific authorization, arrange an overlapping time-limited replacement
    for the same integration identity using the existing private Odoo procedure.
    Record a receipt reference and redacted worker/queue baseline. Leave the old
    key valid for the approved handover period if possible.
-2. Quiesce delivery, account for the states of in-flight leases, and update the
-   secret through the protected worker-only channel. Recreate only the worker
-   mount/runtime as necessary while keeping delivery paused. Verify the new
-   mount generation after file replacement, because a bind mount can retain the
-   old file inode.
+2. Quiesce delivery and account for in-flight leases. Keep the previous
+   credential briefly in a protected rollback location outside backup scope.
+   Transfer the replacement through the private worker-only channel and replace
+   the owner-only file atomically. Verify the mounted inode after resuming the
+   same worker, because a bind mount can retain the previous file.
 3. Use a controlled process with delivery scheduling disabled to verify TLS and
    the existing scoped read-only receipt lookup with the replacement. Compare
    receipt and installation evidence with the baseline. Use no test requests
    that create CRM records or email events.
 4. Resume the previously approved private CRM scope only after the receipt
    check succeeds. Keep email held. Confirm worker health and queue continuity,
-   then revoke the old key through the separately approved Odoo procedure. If
-   validation fails before revocation, keep delivery paused and revert to the
-   still-valid authorized key. If the previous key has expired or been revoked,
-   hold the queue and obtain new authorization without changing bindings.
+   then revoke only the previous key through the approved Odoo procedure.
+   Verify the remaining key metadata and remove the temporary protected copy.
+   On validation failure before revocation, keep delivery paused and restore
+   the still-valid previous key. If the previous key is unavailable and the
+   replacement cannot be validated, hold the queue and obtain new authorization
+   without changing bindings.
    [Scoped identity and RPC](ODOO_INTEGRATION.md) ·
    [Worker configuration](COMMERCIAL_DELIVERY.md)
 
@@ -430,7 +534,7 @@ Key replacement must keep those values and the frozen queue/email bindings.
 
 | Stage | Approval and service order |
 | --- | --- |
-| Inventory | After explicit MM-011G.2 read-only authorization, compare live topology, artifacts, configuration, outbox and evidence against the plan. Track discrepancies and missing facts. This stage permits no production changes. |
+| Inventory | MM-011G.2A verified the previously approved deployment and recorded discrepancies and qualifications still required. Keep detailed evidence in the operator record. |
 | Candidate qualification | Approve the exact artifact source and private build or transfer if needed, the private HTTPS chain and the isolated rehearsal. Finish the matrix for writes and recovery in isolation. Record acceptable thresholds and verified rollback targets. Complete the separate licensing and dependency dispositions that apply to the artifacts. |
 | Maintenance authorization | Obtain approval for the scope, tested artifacts, proxy and storage changes, operating limits, recovery checkpoints, service interruption and rollback triggers. Agree a window using measured rehearsal times and live headroom. Resolve the key rotation separately when needed for continuity. |
 | Quiesce and checkpoint | Close affected quote and admin ingress, pause worker delivery, drain quote jobs and stop API writers and cleanup. Record outstanding RPC states. Keep unrelated services operational under the verified checkpoint method. Create and verify a fresh source and destination checkpoint and preserve prior app artifacts and inputs. |
@@ -465,14 +569,24 @@ presets, more profiles, per-operator accounts and MFA are separate enhancements.
 [Email activation gates](TRANSACTIONAL_EMAIL.md#public-release-gates) ·
 [Analytics activation gates](COMMERCIAL_ANALYTICS.md#future-integrations-and-release-gates)
 
-### Authorization to begin MM-011G.2
+### Authorization to begin MM-011G.2B
 
-> I authorize the start of MM-011G.2 and read-only SSH access to the private
-> VPS solely to inventory the quotation deployment, private ingress and trusted
-> HTTPS chain, storage, versions, service health and available Odoo and receipt
-> evidence. Do not read credential contents, export production data, or modify
-> services, data or infrastructure.
+> I authorize MM-011G.2B to build or use the candidate artifacts and create,
+> run and restore a dedicated writable qualification stack outside production
+> using synthetic fixtures, private test TLS and strictly isolated delivery.
+> The authorization covers the focused load, failure and rollback checks in
+> this plan. Keep the environment disconnected from production Odoo and
+> external email and delivery services. Production data copies, production
+> access or changes, publication, key rotation and MM-011G.3 require separate
+> approval.
 
-This authorization covers the inventory only. Obtain separate approval for
-isolated use of production copies, artifact publication or transfer, write
-checks, credential rotation and any maintenance or activation.
+### Authorization for controlled Odoo API key rotation
+
+> I authorize the separate rotation of the production quote worker's Odoo API
+> key for the same dedicated Portal identity and installation. Pause the
+> worker, account for its current leases, create and install a time-limited
+> replacement through the private worker-only secret channel, and verify
+> the existing scoped receipt lookup before resuming the approved CRM scope.
+> Keep email disabled and revoke the old key only after verification. Preserve
+> the company, sales team, gateway, destination and historical event bindings.
+> This approval covers no application deploy or unrelated Odoo change.

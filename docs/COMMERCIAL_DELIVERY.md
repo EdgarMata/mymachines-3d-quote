@@ -146,8 +146,12 @@ worker heartbeat, provisioned key or reachable destination.
 
 The page has no replay, admission, suppression or connection test action.
 Keep the destination, installation binding and API key provisioned through
-the scoped private worker. Rotate the Odoo API key before its 2026-12-16 expiry
-and verify the bound destination through the approved operator procedure.
+the scoped private worker. Track credential expiry in restricted operational
+records. Rotate under separate approval, preserving the existing RPC scope and
+worker-only mount. Verify an existing receipt over the private gateway before
+resuming delivery. Revoke the old key only after the worker is healthy and its
+new credential mount has been verified.
+[Controlled rotation procedure](MM011G_DEPLOYMENT_QUALIFICATION.md#separate-odoo-api-key-rotation)
 
 The optional MM-010E synthetic development preview records a measurement
 after a consented request's delivery receipt has committed locally under

@@ -195,9 +195,9 @@ consistent private recovery points, verify restores without exposing real
 customer data, and rehearse application and worker recovery, SQLite contention
 and representative processing load before approval. Keep the existing release
 gates for privacy and analytics, commercial forms, email verification, relay
-privacy and rejection, dependencies, licensing, printing, prices and VAT. Plan
-Odoo key rotation before its 2026-12-16 expiry through the private operator
-procedure. See the [roadmap](ROADMAP.md).
+privacy and rejection, dependencies, licensing, printing, prices and VAT.
+Track Odoo key expiry and perform rotation through the separately approved
+private operator procedure. See the [roadmap](ROADMAP.md).
 
 ## Prerequisites for consolidated private deployment
 
@@ -225,5 +225,5 @@ procedure. See the [roadmap](ROADMAP.md).
 
 These are qualification prerequisites. Compact reporting, additional
 administrator identities and live worker telemetry remain separate usability
-or security enhancements. The Odoo API key rotation before 2026-12-16 remains
-a separate private operational requirement.
+or security enhancements. Odoo API key rotation remains a separate private
+operational requirement.

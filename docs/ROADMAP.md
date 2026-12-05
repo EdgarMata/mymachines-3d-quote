@@ -27,9 +27,9 @@ require separate qualification. The remaining MM-008B tests are pending.
 Production remains on the previously approved private rollout. The quotation
 engine and optional commercial features are implemented. MM-011A through
 MM-011F are complete at development level. The MM-011G.1 preflight plan is
-ready. MM-011G.2 read-only inventory awaits approval and consolidated private
-deployment qualification is pending. MM-008B soak and remaining boundary
-tests are also pending. Public launch requires
+committed and MM-011G.2A read-only inventory is complete. MM-011G.2B isolated
+qualification is authorized. Consolidated private deployment, MM-008B soak
+and remaining boundary tests are also pending. Public launch requires
 separate approval. [Current baseline and validation](PROJECT_STATUS.md#current-baseline)
 
 - **MM-010A — Commercial Integration Architecture:** approved direct FastAPI-to-Odoo
@@ -78,12 +78,12 @@ separate approval. [Current baseline and validation](PROJECT_STATUS.md#current-b
   audit view and revisioned storage preferences. See
   [Storage and security administration](STORAGE_AND_SECURITY_ADMINISTRATION.md).
 - **MM-011G:** Final validation and approved consolidated deployment.
-  Follow the [consolidated private deployment qualification plan](MM011G_DEPLOYMENT_QUALIFICATION.md),
-  starting with the separately authorized MM-011G.2 read-only inventory.
-  Qualify private HTTPS and operator access, persistent storage, profile
-  migration, recovery, and preservation of CRM and email receipts before the
-  maintenance window. Odoo API key rotation before 2026-12-16 remains a
-  separate operational requirement.
+  Follow the [isolated qualification procedure](MM011G_DEPLOYMENT_QUALIFICATION.md#mm-011g2b-isolated-qualification-procedure)
+  in an isolated environment. Qualify private HTTPS and operator access,
+  persistent storage, profile migration, recovery and preservation of CRM
+  and email receipts before requesting a maintenance window. Complete exact
+  artifact, security and license review. Track Odoo worker credential expiry
+  and obtain separate authorization for each rotation.
 
 In a later administration usability refinement, make the
 Configuration History comparison easier to review. Show human-readable field
@@ -119,8 +119,9 @@ provisioning and private deployment prerequisites.
 The settings milestone does not waive pending security, licensing, price/profile
 qualification or private VPS resilience gates.
 
-Rotate the Odoo worker API key before its 2026-12-16 expiry. Apply approved
-analytics settings through a coordinated API and worker deployment. Public
+The production worker key was rotated on 2026-12-05. Track the next expiry in
+restricted operational records. Apply approved analytics settings through a
+coordinated API and worker deployment. Public
 activation still requires [consent, withdrawal and erasure](COMMERCIAL_ANALYTICS.md#future-integrations-and-release-gates)
 and [mailbox ownership, abuse and automated admission controls, relay privacy,
 controlled SMTP rejection and Gmail and Outlook rendering](TRANSACTIONAL_EMAIL.md#public-release-gates).
