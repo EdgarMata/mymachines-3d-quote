@@ -52,10 +52,10 @@ estimates alongside MyMachines lead generation.
   and administrator security are required. No panel or dynamic editing in B.1.
   Before public launch, also provide validated configurable commercial storage
   capacity and protected storage management: usage visibility, retention/cleanup
-  controls and deliberate deletion. Reconcile the current 32 MiB aggregate
-  manufacturing budget with the supported 50 MiB individual STL upload, the SQLite
-  budget and available private disk space; the current defaults cannot retain a
-  maximum-size upload even when empty. No storage implementation changes in B.2.
+  controls and an approved deletion procedure. MM-011F provides coherent
+  defaults for the 50 MiB upload, including a 256 MiB payload budget and a
+  512 MiB SQLite main-file budget. Private volume capacity, journal headroom,
+  contention and recovery still require deployment qualification.
 
 ### MM-011 delivery stages
 
@@ -74,8 +74,14 @@ estimates alongside MyMachines lead generation.
   analytics reports and revisioned preferences for approved campaigns. Applying
   approved analytics preferences requires coordinating the API and worker
   deployment. Existing collection and activation gates still apply.
-- **MM-011F:** Storage, Security and Audit.
+- **MM-011F:** Protected Storage and Security reports, immutable configuration
+  audit view and revisioned storage preferences. See
+  [Storage and security administration](STORAGE_AND_SECURITY_ADMINISTRATION.md).
 - **MM-011G:** Final validation and approved consolidated deployment.
+  Qualify the [consolidated private deployment prerequisites](STORAGE_AND_SECURITY_ADMINISTRATION.md#prerequisites-for-consolidated-private-deployment)
+  before deployment, including recovery, storage headroom, private operator
+  access and preservation of CRM and email receipts. Odoo API key rotation
+  before 2026-12-16 remains a separate operational requirement.
 
 During MM-011G or a later administration usability refinement, make the
 Configuration History comparison easier to review. Show human-readable field

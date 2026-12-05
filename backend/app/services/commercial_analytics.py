@@ -12,6 +12,7 @@ from app.services.campaign_attribution import MAX_CAMPAIGN_COMBINATIONS, VALUE, 
 from app.services.private_sqlite import bound_report_queries, private_sqlite
 
 
+DATABASE = "analytics.sqlite3"
 SCHEMA_VERSION = 1
 BROWSER_EVENTS = ("application_visit", "model_upload_started")
 EVENTS = (
@@ -48,7 +49,7 @@ class AnalyticsStore:
         commercial = self.settings.storage_dir
         if path is None or path == path.parent or (commercial and (path.is_relative_to(commercial) or commercial.is_relative_to(path))):
             raise ValueError("Analytics requires independent private storage.")
-        with private_sqlite(path, "analytics.sqlite3", timeout=0.025, readonly=not write) as db:
+        with private_sqlite(path, DATABASE, timeout=0.025, readonly=not write) as db:
             if not write:
                 if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
                     raise ValueError("Unsupported analytics schema version.")

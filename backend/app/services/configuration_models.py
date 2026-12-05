@@ -14,9 +14,11 @@ from app.services.campaign_attribution import MAX_CAMPAIGN_COMBINATIONS, VALUE a
 from app.services.commercial_config import CommercialConfig, SettingsModel, validate_commercial_config
 from app.services.commercial_features import (
     MAX_ANALYTICS_DATABASE_BYTES, MAX_ANALYTICS_RETENTION, MIN_ANALYTICS_DATABASE_BYTES, MIN_ANALYTICS_RETENTION,
+    MAX_COMMERCIAL_SETTING, MIN_COMMERCIAL_DATABASE_BYTES,
 )
 from app.services.estimate_inputs import digest
 from app.services.printing_config import PROJECT_ROOT
+from app.services.temp_storage import TEMP_CLEANUP_MAX_SECONDS
 
 MAX_DOCUMENT_BYTES = 64 * 1024
 MAX_PROFILE_BYTES = 256 * 1024
@@ -70,6 +72,22 @@ class AnalyticsSection(ReservedSection):
     preferences: AnalyticsPreferences | None = None
 
 
+CommercialSetting = Annotated[int, Field(ge=1, le=MAX_COMMERCIAL_SETTING)]
+
+
+class StoragePreferences(SettingsModel):
+    estimate_retention_seconds: CommercialSetting
+    manufacturing_retention_seconds: CommercialSetting
+    manufacturing_bytes: CommercialSetting
+    commercial_database_bytes: int = Field(ge=MIN_COMMERCIAL_DATABASE_BYTES, le=MAX_COMMERCIAL_SETTING)
+    temporary_retention_seconds: int = Field(gt=0, le=9_007_199_254_740_991)
+    temporary_cleanup_interval_seconds: int = Field(gt=0, le=TEMP_CLEANUP_MAX_SECONDS)
+
+
+class StorageSection(ReservedSection):
+    preferences: StoragePreferences | None = None
+
+
 class Volume(SettingsModel):
     x: float = Field(gt=0, le=10000)
     y: float = Field(gt=0, le=10000)
@@ -115,7 +133,7 @@ class Configuration(SettingsModel):
     machine_order: list[MachineKey] = Field(min_length=1, max_length=32)
     integrations: ReservedSection
     analytics: AnalyticsSection
-    storage: ReservedSection
+    storage: StorageSection
 
     def ordered_catalogue(self):
         data = self.catalogue.model_dump(mode="json", exclude_none=True)

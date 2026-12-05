@@ -61,7 +61,9 @@ Do not use network filesystems or share an Odoo database/directory.
 | --- | ---: | --- |
 | `COMMERCIAL_RETENTION_SECONDS` | 86400 | Anonymous snapshot/token lifetime, 24 hours |
 | `COMMERCIAL_MAX_SNAPSHOTS` | 10000 | Maximum retained rows; do not evict live rows to admit new ones |
-| `COMMERCIAL_MAX_DATABASE_BYTES` | 67108864 | SQLite main-database page budget, 64 MiB |
+| `COMMERCIAL_MAX_DATABASE_BYTES` | 536870912 | SQLite main-database page budget, 512 MiB |
+| `COMMERCIAL_MAX_MANUFACTURING_BYTES` | 268435456 | Aggregate retained STL payload budget, 256 MiB |
+| `COMMERCIAL_MANUFACTURING_RETENTION_SECONDS` | 7776000 | Manufacturing file retention, 90 days |
 | `COMMERCIAL_CLEANUP_BATCH_SIZE` | 100 | Maximum expired rows deleted per transaction |
 | `COMMERCIAL_CLEANUP_INTERVAL_SECONDS` | 300 | Periodic sweep interval |
 
@@ -71,6 +73,14 @@ snapshot payload is independently capped at 65536 UTF-8 bytes: stored data is a
 small structured summary, not arbitrary slicer output. SQLite waits at most
 100ms for each busy lock; transactions and connections are short-lived. There is
 no automatic write retry and no SQLite connection shared between threads.
+
+MM-011F raises the application and optional overlay defaults to support the
+50 MiB individual upload. Explicit limits from existing installations keep
+their configured values. A capacity incompatible with the maximum upload
+blocks manufacturing capture without blocking anonymous quotation. The
+page budget covers only the SQLite main file. Production volume, journal and
+rollback headroom require separate qualification.
+[Storage and security administration](STORAGE_AND_SECURITY_ADMINISTRATION.md)
 
 `BEGIN IMMEDIATE` serializes schema migration and writes across processes.
 Schema version 0 migrates an empty database through versions 1, 2 and 3 via

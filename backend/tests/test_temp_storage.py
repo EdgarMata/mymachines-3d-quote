@@ -90,6 +90,27 @@ class TestTempStorage(unittest.TestCase):
             self.assertFalse(path.exists())
             self.assertFalse(lease_for(path).exists())
 
+    def test_bounded_sweeps_resume_without_removing_active_workspaces(self):
+        expired = [orphan(self.root) for _ in range(3)]
+        for path in expired:
+            age(path)
+        with storage.workspace(self.root, "uploads") as active, storage.recovery_scans() as scans:
+            age(active)
+            with patch.object(storage, "RECOVERY_SCAN_LIMIT", 1), patch.object(
+                storage, "_recover_entry", wraps=storage._recover_entry
+            ) as inspect:
+                total = storage.recover_abandoned(self.root, scans)
+                self.assertEqual(inspect.call_count, 1)
+                self.assertEqual(storage.last_recovery["status"], "partial")
+                for _ in range(10):
+                    inspected = inspect.call_count
+                    total += storage.recover_abandoned(self.root, scans)
+                    self.assertLessEqual(inspect.call_count - inspected, 1)
+                self.assertEqual(total, len(expired))
+                self.assertTrue(active.is_dir())
+                self.assertTrue(all(not path.exists() for path in expired))
+        self.assertFalse(scans)
+
     def test_recent_orphan_is_preserved_even_if_directory_mtime_is_old(self):
         path = orphan(self.root)
         os.utime(path, (0, 0))
@@ -491,7 +512,7 @@ class TestTempStorageLifecycle(unittest.IsolatedAsyncioTestCase):
             started, finish = threading.Event(), threading.Event()
             threads = []
 
-            def blocked_sweep(root):
+            def blocked_sweep(root, scans=None):
                 threads.append(threading.get_ident())
                 if len(threads) > 1:  # Startup completes; the periodic pass stalls.
                     started.set()

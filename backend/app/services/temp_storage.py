@@ -18,13 +18,18 @@ from app.services.input_validation import positive_integer_setting
 
 TEMP_FILE_RETENTION_SECONDS = positive_integer_setting("TEMP_FILE_RETENTION_SECONDS", 3600)
 TEMP_CLEANUP_INTERVAL_SECONDS = positive_integer_setting("TEMP_CLEANUP_INTERVAL_SECONDS", 300)
+TEMP_CLEANUP_MAX_SECONDS = int(threading.TIMEOUT_MAX)
+if TEMP_CLEANUP_INTERVAL_SECONDS > TEMP_CLEANUP_MAX_SECONDS:
+    raise ValueError("TEMP_CLEANUP_INTERVAL_SECONDS exceeds the supported timer interval.")
 BUCKETS = ("uploads", "analysis", "slicer")
+RECOVERY_SCAN_LIMIT = 128
 PREFIX = "mmquote-v1-"
 LEASE_NAME = re.compile(r"^\.(mmquote-v1-[a-z0-9_]{8})\.lease$")
 MAGIC = b"MYMACHINES-TEMP-V1\n"
 DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 logger = logging.getLogger(__name__)
 _active = threading.local()
+last_recovery = None
 
 
 @contextmanager
@@ -177,23 +182,62 @@ def _recover_entry(root_fd: int, lease_name: str, now: float) -> bool:
         os.close(fd)
 
 
-def recover_abandoned(project_root: Path) -> int:
+def close_recovery_scan(scans, bucket):
+    scan = scans.pop(bucket, None)
+    if scan is not None:
+        scan[1].close()
+
+
+@contextmanager
+def recovery_scans():
+    scans = {}
+    try:
+        yield scans
+    finally:
+        for bucket in tuple(scans):
+            close_recovery_scan(scans, bucket)
+
+
+def recover_abandoned(project_root: Path, scans=None) -> int:
+    if scans is None:
+        with recovery_scans() as scans:
+            return recover_abandoned(project_root, scans)
+    global last_recovery
     removed = 0
+    failed = False
+    partial = False
     for bucket in BUCKETS:
         try:
             with _root(project_root, bucket) as (root_fd, _):
-                for name in os.listdir(root_fd):
+                info = os.fstat(root_fd)
+                identity = (info.st_dev, info.st_ino)
+                if bucket not in scans or scans[bucket][0] != identity:
+                    close_recovery_scan(scans, bucket)
+                    scans[bucket] = (identity, os.scandir(root_fd))
+                entries = scans[bucket][1]
+                for _ in range(RECOVERY_SCAN_LIMIT):
+                    entry = next(entries, None)
+                    if entry is None:
+                        close_recovery_scan(scans, bucket)
+                        break
                     try:
-                        removed += _recover_entry(root_fd, name, time.time())
+                        removed += _recover_entry(root_fd, entry.name, time.time())
                     except FileNotFoundError:
                         pass  # Another cleanup already handled it.
                     except OSError:
+                        failed = True
                         # No exception text, filenames, model content or paths.
                         logger.warning("Temporary recovery skipped an inaccessible entry.")
+                else:
+                    partial = True
         except FileNotFoundError:
-            pass
+            close_recovery_scan(scans, bucket)
         except OSError:
+            close_recovery_scan(scans, bucket)
+            failed = True
             logger.warning("Temporary recovery skipped an inaccessible application root.")
+    status = "incomplete" if failed else "partial" if partial else "completed"
+    last_recovery = {"at": int(time.time()), "status": status, "removed_workspaces": removed}
     return removed
 
 
@@ -205,8 +249,9 @@ async def cleanup_lifecycle(project_root: Path):
     stop = threading.Event()
 
     def run():
-        while not stop.wait(TEMP_CLEANUP_INTERVAL_SECONDS):
-            recover_abandoned(project_root)
+        with recovery_scans() as scans:
+            while not stop.wait(TEMP_CLEANUP_INTERVAL_SECONDS):
+                recover_abandoned(project_root, scans)
 
     cleaner = threading.Thread(target=run, name="quote-temp-recovery", daemon=True)
     cleaner.start()

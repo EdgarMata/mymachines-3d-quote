@@ -4,6 +4,7 @@ import {
   approvedCampaigns, campaignInputs, campaignLanding, deploymentValues, formatDatabaseBudget, formatRetention,
   parseDatabaseBudget, parseRetention, reportQuery, weekRange,
 } from "../src/admin/commercialOperations.ts";
+import { capacityStatus, storageInputs, storageValues } from "../src/admin/maintenance.ts";
 
 test("reporting uses UTC intervals with an exclusive end and bounded date ranges", () => {
   const now = new Date("2026-12-05T05:10:00Z");
@@ -69,5 +70,36 @@ test("analytics settings reject imprecise, invalid, and out-of-range quantities"
   }
   for (const text of ["127 KiB", "65 MiB", "131072.5 B", "8.0000000000000000001 MiB", "8 MB", "8".repeat(49) + " MiB"]) {
     assert.equal(parseDatabaseBudget(text), undefined);
+  }
+});
+
+test("storage preferences show practical units and preserve exact seconds and bytes", () => {
+  const preferences = {
+    estimate_retention_seconds: 86401, manufacturing_retention_seconds: 90 * 86400,
+    manufacturing_bytes: 256 * 1024 ** 2 + 1, commercial_database_bytes: 1024 ** 3,
+    temporary_retention_seconds: 3600, temporary_cleanup_interval_seconds: 301,
+  };
+  const fields = storageInputs(preferences);
+  assert.equal(fields.manufacturing_retention_seconds, "90 days");
+  assert.equal(fields.temporary_retention_seconds, "1 h");
+  assert.equal(fields.commercial_database_bytes, "1 GiB");
+  assert.deepEqual(storageValues(fields), preferences);
+  const halfGiB = storageValues({ ...fields, commercial_database_bytes: "0.5 GiB" });
+  assert.ok(halfGiB);
+  assert.equal(halfGiB.commercial_database_bytes, 512 * 1024 ** 2);
+  assert.equal(storageInputs(halfGiB).commercial_database_bytes, "512 MiB");
+  assert.equal(storageValues({ ...fields, commercial_database_bytes: "127 KiB" }), undefined);
+  assert.equal(storageValues({ ...fields, manufacturing_bytes: "256.000000000000000001 MiB" }), undefined);
+  assert.equal(storageValues({ ...fields, temporary_cleanup_interval_seconds: "0 s" }), undefined);
+  assert.equal(storageValues({ ...fields, temporary_cleanup_interval_seconds: "10000000000 s" }), undefined);
+  assert.equal(storageValues({ ...fields, commercial_database_bytes: "1000000000000 B" }), undefined);
+});
+
+test("capacity review distinguishes approaching, reached and exceeded limits", () => {
+  for (const [used, limit] of [[90, 100], [116, 128], [922, 1024]]) {
+    assert.equal(capacityStatus(used - 1, limit), null);
+    assert.equal(capacityStatus(used, limit), "near");
+    assert.equal(capacityStatus(limit, limit), "full");
+    assert.equal(capacityStatus(limit + 1, limit), "over");
   }
 });

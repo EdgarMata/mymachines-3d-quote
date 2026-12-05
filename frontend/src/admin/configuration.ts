@@ -1,4 +1,5 @@
 import type { AnalyticsPreferences } from "./commercialOperations";
+import type { StoragePreferences } from "./maintenance";
 
 const endpoint = "/api/admin/configuration";
 
@@ -54,7 +55,7 @@ export type Configuration = {
   machine_order: string[];
   integrations: { schema_version: 1 };
   analytics: { schema_version: 1; preferences?: AnalyticsPreferences | null };
-  storage: { schema_version: 1 };
+  storage: { schema_version: 1; preferences?: StoragePreferences | null };
 };
 
 export type ConfigurationRevision = {

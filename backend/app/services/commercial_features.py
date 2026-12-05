@@ -12,6 +12,8 @@ MIN_ANALYTICS_RETENTION = 60
 MAX_ANALYTICS_RETENTION = 90 * 86400
 MIN_ANALYTICS_DATABASE_BYTES = 128 * 1024
 MAX_ANALYTICS_DATABASE_BYTES = 64 * 1024 * 1024
+MIN_COMMERCIAL_DATABASE_BYTES = 128 * 1024
+MAX_COMMERCIAL_SETTING = 999_999_999_999
 
 
 @dataclass(frozen=True)
@@ -29,13 +31,13 @@ class CommercialFeatures:
     campaign_catalog: frozenset[str] = frozenset()
     retention_seconds: int = 86400
     max_snapshots: int = 10000
-    max_database_bytes: int = 64 * 1024 * 1024
+    max_database_bytes: int = 512 * 1024 * 1024
     cleanup_batch_size: int = 100
     cleanup_interval_seconds: int = 300
     request_retention_seconds: int = 7776000
     manufacturing_retention_seconds: int = 7776000
     max_requests: int = 10000
-    max_manufacturing_bytes: int = 32 * 1024 * 1024
+    max_manufacturing_bytes: int = 256 * 1024 * 1024
 
 
 def load_commercial_features() -> CommercialFeatures:
@@ -52,7 +54,7 @@ def load_commercial_features() -> CommercialFeatures:
             raise ValueError(f"COMMERCIAL_{key.upper()} must be a positive integer.")
         limits[key] = int(raw)
     # SQLite needs room for its schema and indexes before it can store a row.
-    if limits["max_database_bytes"] < 131072:
+    if limits["max_database_bytes"] < MIN_COMMERCIAL_DATABASE_BYTES:
         raise ValueError("COMMERCIAL_MAX_DATABASE_BYTES must be at least 131072 for the versioned schema.")
     directory = private_path("COMMERCIAL_STORAGE_DIR")
     if switches["lead_capture"] and directory is None:

@@ -142,6 +142,20 @@ def capacity(connection, settings):
     return count, stored
 
 
+def manufacturing_database_reserve():
+    from app.services.upload_validation import MAX_UPLOAD_SIZE_BYTES
+
+    # Allow for overflow-page headers, rounding and the request's metadata.
+    return MAX_UPLOAD_SIZE_BYTES + (MAX_UPLOAD_SIZE_BYTES + 31) // 32 + 256 * 1024
+
+
+def manufacturing_limit_supported(settings):
+    from app.services.upload_validation import MAX_UPLOAD_SIZE_BYTES
+
+    return (settings.max_manufacturing_bytes >= MAX_UPLOAD_SIZE_BYTES
+            and settings.max_database_bytes >= manufacturing_database_reserve())
+
+
 def public_options(settings, *, readonly=False):
     from app.services.estimate_store import EstimateStore
     disabled = {"email_estimate": False, "manufacturing_quote": False,
@@ -160,7 +174,8 @@ def public_options(settings, *, readonly=False):
             return disabled
     except Exception:
         return disabled
-    return {**disabled, "email_estimate": True, "manufacturing_quote": stored < settings.max_manufacturing_bytes,
+    return {**disabled, "email_estimate": True,
+            "manufacturing_quote": manufacturing_limit_supported(settings) and stored < settings.max_manufacturing_bytes,
             "development_preview": True, "privacy_notice": {"version": privacy_version(settings), "text": PRIVACY_TEXT,
                 "request_retention_days": settings.request_retention_seconds / 86400,
                 "manufacturing_retention_days": settings.manufacturing_retention_seconds / 86400}}
@@ -202,10 +217,12 @@ def create_lead(settings, kind, data, token, key, contents=None, now=None, *, me
                                    (data.estimate_reference, key_hash, existing[0], fingerprint))
                 connection.execute("COMMIT")
                 return receipt(existing[0])
-            store._expire(connection, now)
-            count, stored = capacity(connection, settings)
             if contents is not None and len(contents) > settings.max_manufacturing_bytes:
                 raise HTTPException(413, "This model exceeds the configured manufacturing storage limit.")
+            if kind == "manufacturing_quote" and not manufacturing_limit_supported(settings):
+                raise HTTPException(503, "Commercial storage capacity is temporarily unavailable. Your estimate is still valid.")
+            store._expire(connection, now)
+            count, stored = capacity(connection, settings)
             if count >= settings.max_requests or (contents is not None and stored + len(contents) > settings.max_manufacturing_bytes):
                 raise HTTPException(503, "Commercial storage capacity is temporarily unavailable. Your estimate is still valid.")
             request_id = uuid.uuid4().hex
@@ -228,9 +245,9 @@ def create_lead(settings, kind, data, token, key, contents=None, now=None, *, me
                  canonical_json(contact), canonical_json(snapshot)))
             connection.execute("INSERT INTO request_idempotency VALUES (?,?,?,?)",
                                (data.estimate_reference, key_hash, request_id, fingerprint))
-            if contents is not None:
+            if kind == "manufacturing_quote":
                 connection.execute("INSERT INTO manufacturing_files VALUES (?,?,?,?,?)", (
-                    request_id, digest(contents), len(contents), now + settings.manufacturing_retention_seconds, contents))
+                    request_id, original["sha256"], len(contents), now + settings.manufacturing_retention_seconds, contents))
             for target in ("email", "odoo"):
                 connection.execute("INSERT INTO delivery_events (id,request_id,target,status) VALUES (?,?,?,?)",
                                    (uuid.uuid4().hex, request_id, target, "awaiting_integration"))

@@ -3,6 +3,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+import hashlib
 import json
 import os
 import sqlite3
@@ -11,10 +12,12 @@ import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException
+import trimesh
 import app.main as main
 from app.services.estimate_store import EstimateStore
 from app.services.lead_requests import create_lead, parse_lead, privacy_version
 from app.services.processing import processing_capacity
+from app.services.upload_validation import MAX_UPLOAD_SIZE_BYTES
 from test_estimate_snapshots import SnapshotCase
 from test_processing import STL, scope_for
 
@@ -165,6 +168,53 @@ class TestLeadRequests(SnapshotCase):
         self.assertEqual(self.counts(), (0, 0, 0))
         with patch.object(main, "slice_stl", side_effect=self.mock_slice):
             self.assertEqual(self.post().json()["status"], "estimated")
+
+    def test_maximum_stl_fits_default_storage_and_full_database_rolls_back(self):
+        # A small solid padded with valid blank ASCII STL lines reaches the
+        # byte boundary while remaining under the triangle limit.
+        stl = trimesh.creation.box(extents=[10, 20, 30]).export(file_type="stl_ascii").encode() + b"\n"
+        lines, tail = divmod(MAX_UPLOAD_SIZE_BYTES - len(stl), 1024)
+        stl += (b" " * 1023 + b"\n") * lines + b" " * tail
+        self.assertEqual(len(stl), 50 * 1024 * 1024)
+        with patch.object(main, "slice_stl", side_effect=self.mock_slice):
+            quote = self.client.post("/estimate", files={"file": ("synthetic.stl", stl, "model/stl")})
+        self.assertEqual(quote.status_code, 200, quote.text)
+        authorization = quote.json()["commercial"]
+        data = {**self.data, "estimate_reference": authorization["estimate_reference"]}
+        headers = {**self.headers, "Authorization": "Bearer " + authorization["authorization_token"]}
+        accepted = self.manufacturing(stl, data, headers)
+        self.assertEqual(accepted.status_code, 202, accepted.text)
+        self.assertEqual(self.counts(), (1, 2, 1))
+
+        # 64 MiB can hold one 50 MiB BLOB but a second insert must hit SQLite's
+        # main-file limit. Exercise real rollback rather than mocking failure.
+        capped = replace(self.settings, max_database_bytes=64 * 1024 * 1024)
+        with patch.object(main, "commercial_features", capped), self.assertLogs("app.services.estimate_store"):
+            rejected = self.manufacturing(stl, {**data, "email": "second@example.test"},
+                                          {**headers, "Idempotency-Key": "synthetic-key-0002"})
+        self.assertEqual(rejected.status_code, 503, rejected.text)
+        self.assertEqual(self.counts(), (1, 2, 1))
+        with self.store.connect(readonly=True) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM request_idempotency").fetchone()[0], 1)
+            rowid, size = db.execute("SELECT rowid,size_bytes FROM manufacturing_files").fetchone()
+            self.assertEqual(size, len(stl))
+            checksum = hashlib.sha256()
+            with db.blobopen("manufacturing_files", "contents", rowid, readonly=True) as blob:
+                while chunk := blob.read(1024 * 1024):
+                    checksum.update(chunk)
+            self.assertEqual(checksum.digest(), hashlib.sha256(stl).digest())
+
+    def test_legacy_capacity_disables_new_manufacturing_without_disabling_email(self):
+        limited = replace(self.settings, max_database_bytes=64 * 1024 * 1024, max_manufacturing_bytes=32 * 1024 * 1024)
+        with patch.object(main, "commercial_features", limited):
+            options = self.client.get("/commercial/options").json()
+            self.assertTrue(options["email_estimate"])
+            self.assertFalse(options["manufacturing_quote"])
+            self.assertEqual(self.manufacturing().status_code, 503)
+            self.assertEqual(self.email().status_code, 202)
+            with patch.object(main, "slice_stl", side_effect=self.mock_slice):
+                self.assertEqual(self.post().json()["status"], "estimated")
+        self.assertEqual(self.counts(), (1, 2, 0))
 
     def test_event_failure_rolls_back_contact_blob_and_idempotency(self):
         with self.store.connect() as connection:

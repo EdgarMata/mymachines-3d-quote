@@ -20,6 +20,17 @@ logger = logging.getLogger(__name__)
 SCHEMA_VERSION = 3
 DATABASE = "estimates.sqlite3"
 MAX_PAYLOAD_BYTES = 65536
+last_snapshot_cleanup = None
+
+
+def expired_source_filter(table):
+    # Email requires the frozen request metadata, but never a retained STL.
+    pending_targets = "event.target='odoo'"
+    key = "request_id" if table == "manufacturing_files" else "id"
+    if table == "lead_requests":
+        pending_targets += " OR (event.target IN ('email','email_internal') AND event.prepared_payload IS NOT NULL)"
+    return ("source.expires_at <= ? AND NOT EXISTS (SELECT 1 FROM delivery_events event "
+            f"WHERE event.request_id=source.{key} AND event.status!='delivered' AND ({pending_targets}))")
 
 
 def unavailable():
@@ -99,17 +110,9 @@ class EstimateStore:
         # Pin source evidence through delivery and manual review. A failed
         # delivery can be replayed, so it remains unresolved until it succeeds.
         for table, key in (("manufacturing_files", "request_id"), ("lead_requests", "id")):
-            # Email uses the authoritative metadata only. It never needs a retained STL.
-            pending_targets = "event.target='odoo'"
-            if table == "lead_requests":
-                pending_targets += (
-                    " OR (event.target IN ('email','email_internal') AND event.prepared_payload IS NOT NULL)"
-                )
             connection.execute(
                 f"DELETE FROM {table} WHERE {key} IN (SELECT source.{key} FROM {table} source "
-                "WHERE source.expires_at <= ? AND NOT EXISTS (SELECT 1 FROM delivery_events event "
-                f"WHERE event.request_id=source.{key} AND event.status!='delivered' AND ({pending_targets})) "
-                "ORDER BY source.expires_at LIMIT ?)",
+                f"WHERE {expired_source_filter(table)} ORDER BY source.expires_at LIMIT ?)",
                 (now, batch),
             )
         removed = connection.execute(
@@ -203,10 +206,14 @@ async def snapshot_cleanup_lifecycle(settings):
     stop = threading.Event()
 
     def sweep():
+        global last_snapshot_cleanup
         try:
-            store.cleanup()
+            removed = store.cleanup()
         except Exception:
+            last_snapshot_cleanup = {"at": int(time.time()), "status": "failed", "removed_snapshots": None}
             unavailable()
+        else:
+            last_snapshot_cleanup = {"at": int(time.time()), "status": "completed", "removed_snapshots": removed}
 
     def run():
         while not stop.wait(settings.cleanup_interval_seconds):

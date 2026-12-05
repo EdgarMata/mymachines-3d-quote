@@ -7,9 +7,11 @@ import MaterialsSettings from "./MaterialsSettings";
 import PricingSettings from "./PricingSettings";
 import PrintProfiles from "./PrintProfiles";
 import AnalyticsSettings from "./AnalyticsSettings";
+import StorageSettings from "./StorageSettings";
+import type { StorageReport } from "./maintenance";
 import { FormError } from "./SettingsFields";
 
-export type SettingsSection = "machines" | "materials" | "pricing" | "print-profiles" | "analytics";
+export type SettingsSection = "machines" | "materials" | "pricing" | "print-profiles" | "analytics" | "storage";
 export type SectionEditorProps = {
   configuration: Configuration;
   editable: boolean;
@@ -21,11 +23,12 @@ function getEditorState(signal?: AbortSignal) {
   return call<ConfigurationEditorState>("?editor=true", undefined, undefined, "GET", signal);
 }
 
-export default function ConfigurationSettings({ section, csrf, onUnsafeToLeave, applicationOrigin = "" }: {
+export default function ConfigurationSettings({ section, csrf, onUnsafeToLeave, applicationOrigin = "", storageReport = null }: {
   section: SettingsSection;
   csrf: string;
   onUnsafeToLeave: (value: boolean) => void;
   applicationOrigin?: string;
+  storageReport?: StorageReport | null;
 }) {
   const [state, setState] = useState<ConfigurationEditorState | null>(null);
   const [error, setError] = useState("");
@@ -155,6 +158,7 @@ export default function ConfigurationSettings({ section, csrf, onUnsafeToLeave, 
     {section === "pricing" && <PricingSettings key={editorKey} {...editorProps} />}
     {section === "analytics" && <AnalyticsSettings key={editorKey} {...editorProps} applicationOrigin={applicationOrigin}
       activePreferences={state.active_configuration.analytics.preferences} />}
+    {section === "storage" && <StorageSettings key={editorKey} {...editorProps} report={storageReport} />}
     {section === "print-profiles" && (state.managed_profiles
       ? <PrintProfiles key={editorKey} {...editorProps} csrf={csrf} draftToken={draft?.token} />
       : <section className="admin-card"><h2>Managed profiles are disabled</h2>

@@ -72,7 +72,7 @@ def safe_time(value):
     return int(value) if type(value) in (int, float) and math.isfinite(value) and 0 < value <= 253402300799 else None
 
 
-def commercial_status(features, environment, now):
+def commercial_availability(features, environment):
     options = public_options(features, readonly=True)
     public = {
         "email_estimate": (features.requests, options["email_estimate"]),
@@ -89,6 +89,11 @@ def commercial_status(features, environment, now):
     consent_preview = options["email_estimate"] or options["manufacturing_quote"]
     availability["marketing"] = {"requested": None, "effective": consent_preview,
                                  "reason": "consent_preview" if consent_preview else "release_gate"}
+    return availability
+
+
+def commercial_status(features, environment, now):
+    availability = commercial_availability(features, environment)
     queues = None
     status = "unavailable"
     if features.storage_dir is not None:

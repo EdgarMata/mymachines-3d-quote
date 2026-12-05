@@ -456,6 +456,10 @@
 .operations-table { margin-top: var(--mm-space-small); }
 .operations-table td, .operations-table th { vertical-align: top; font-size: var(--mm-font-small); }
 .operations-feature-detail { display: block; margin-top: 6px; color: var(--mm-muted); }
+.storage-capacity { display: grid; gap: 5px; }
+.storage-capacity meter { width: 100%; }
+.maintenance-gates { margin: 0; padding-left: 1.25rem; }
+.maintenance-gates li + li { margin-top: 6px; }
 .operations-queue { margin-top: var(--mm-space-large); }
 .operations-queue h3, .operations-queue h4 { margin: 0 0 var(--mm-space-small); }
 .operations-counts {

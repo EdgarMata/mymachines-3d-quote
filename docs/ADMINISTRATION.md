@@ -180,7 +180,7 @@ storage, supported fields, cost indicators and API behavior.
 | MM-011C | Structured Machines, Materials and Pricing editors |
 | MM-011D | Immutable print profiles, controlled calibration and exact bundle rollback |
 | MM-011E | Read-only integration and delivery status, protected analytics reports and revisioned campaign preferences |
-| MM-011F | Storage, Security and Audit |
+| MM-011F | Storage inventory, retention preferences, effective security and audit |
 | MM-011G | Final validation and approved consolidated deployment |
 
 The [project roadmap](ROADMAP.md) retains the commercial, security, privacy and
@@ -203,3 +203,13 @@ shared draft to save measurement and attribution preferences, limits and a
 non-identifying campaign catalogue. Activation records the policy. The approved
 deployment must apply it consistently to both processes before it takes effect.
 [Commercial analytics](COMMERCIAL_ANALYTICS.md)
+
+## Storage and Security
+
+Storage reports SQLite page budgets and allocated sizes, nested manufacturing
+and profile usage, workspace counts and available space by filesystem. The
+shared draft holds requested storage settings for an approved coordinated
+deployment. Security reports effective backend limits, aggregate session
+counts and paginated immutable configuration operations. Recovery and proxy
+qualification remain private operator tasks.
+[Storage, security and audit administration](STORAGE_AND_SECURITY_ADMINISTRATION.md)

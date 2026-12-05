@@ -1,5 +1,47 @@
 # Project status — 2026-12-05
 
+## MM-011F — storage, security and audit administration
+
+- The protected Storage page reports main files, allocated and reusable pages,
+  sidecars, filesystem headroom and the manufacturing and profile payloads
+  already included in their databases. The temporary workspace census is
+  bounded. Existing retention and recovery mechanisms protect in-flight work
+  and unresolved delivery evidence. The panel reports process-local cleanup
+  evidence and leaves backup verification and exceptional maintenance to the
+  private operator procedure.
+- Development defaults support a 50 MiB upload, a 256 MiB aggregate
+  manufacturing payload budget, a 512 MiB commercial main-file budget and
+  a 90-day manufacturing retention period. Explicit values keep their
+  authority. Incompatible values block new manufacturing capture without
+  blocking anonymous quotations. The defaults do not authorize deployment.
+- The shared draft supports optional storage preferences without changing
+  the configuration document v1 digest for existing revisions or migrating
+  any SQLite schema. Applying an approved proposal requires coordinating
+  startup settings and verifying allocation, retained data and headroom.
+- Security shows the effective backend controls, aggregate administrator
+  sessions and paginated immutable configuration operations. The private
+  operator commands remain authoritative for provisioning and revocation.
+  Production release gates and the Odoo key rotation deadline of 2026-12-16
+  remain in force.
+- The writable-volume regression run passed 80 tests. An exact 50 MiB
+  synthetic STL passed upload and manufacturing capture. A second capture
+  against a 64 MiB page budget failed atomically and preserved the original
+  BLOB and request records. All 30 frontend tests passed and the production
+  Docker images built locally. Eight targeted checks passed on the final
+  backend image. Chromium verified the legacy capacity warning, exact shared
+  draft edits, session counts and audit history. Seven synthetic Light, Dark
+  and mobile previews remain outside Git.
+- The complete Docker integration procedure passed against the final images.
+  It excluded all 28 private context canaries, verified production startup
+  isolation and passed all 11 Nginx tests. Real OrcaSlicer quotes reproduced
+  the synthetic pricing update and rollback of EUR 10, EUR 27.25 and EUR 10.
+- The final review verified that the two local filesystem views share the same
+  available space, added approaching-capacity warnings and bounded workspace
+  recovery to 128 entries per bucket per sweep. The corrected frontend passed
+  31 tests and 39 focused backend tests passed. The full integration result
+  above predates these focused review changes.
+  [Storage and security administration](STORAGE_AND_SECURITY_ADMINISTRATION.md)
+
 ## MM-011E — integrations and analytics administration
 
 - The protected Integrations page shows effective development capabilities and

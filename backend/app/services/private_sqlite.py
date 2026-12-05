@@ -29,17 +29,15 @@ def bound_report_queries(connection):
 
 
 @contextmanager
-def private_sqlite(path, filename, *, timeout=0.1, readonly=False):
-    """Anchor a fixed SQLite filename in a private directory without symlinks."""
+def private_directory(path, *, create=False):
     if path is None or not path.is_absolute():
         raise ValueError("Private storage is not configured.")
     directory = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
-    connection = None
     try:
         for index, part in enumerate(path.parts[1:]):
             if part in {".", ".."}:
                 raise ValueError("Invalid storage directory.")
-            if not readonly and index == len(path.parts) - 2:
+            if create and index == len(path.parts) - 2:
                 try:
                     os.mkdir(part, mode=0o700, dir_fd=directory)
                 except FileExistsError:
@@ -50,6 +48,16 @@ def private_sqlite(path, filename, *, timeout=0.1, readonly=False):
         info = os.fstat(directory)
         if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
             raise ValueError("Storage directory must be private and application-owned.")
+        yield directory
+    finally:
+        os.close(directory)
+
+
+@contextmanager
+def private_sqlite(path, filename, *, timeout=0.1, readonly=False, inspect_files=None):
+    """Anchor a fixed SQLite filename in a private directory without symlinks."""
+    with private_directory(path, create=not readonly) as directory:
+        sizes = {}
         for suffix in ("", "-journal", "-wal", "-shm"):
             name = filename + suffix
             try:
@@ -68,11 +76,13 @@ def private_sqlite(path, filename, *, timeout=0.1, readonly=False):
             if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
                     or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077):
                 raise ValueError("Storage files must be private regular files.")
+            sizes[suffix] = info.st_size
+        if inspect_files is not None:
+            inspect_files(directory, sizes)
         mode = "ro" if readonly else "rw"
         connection = sqlite3.connect(f"file:/proc/self/fd/{directory}/{filename}?mode={mode}",
                                      timeout=timeout, isolation_level=None, uri=True)
-        yield connection
-    finally:
-        if connection is not None:
+        try:
+            yield connection
+        finally:
             connection.close()
-        os.close(directory)

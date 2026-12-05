@@ -25,14 +25,14 @@ const featureInfo: Record<string, string> = {
   release_gate: "Pending privacy and public activation requirements",
 };
 
-export function FeatureAvailability({ operations }: { operations: Operations }) {
+export function FeatureAvailability({ features }: { features: Operations["features"] }) {
   return <section className="admin-card">
     <h2>Commercial feature availability</h2>
     <div className="configuration-table">
       <table className="operations-table">
         <thead><tr><th>Feature</th><th>Deployment request</th><th>Effective availability</th></tr></thead>
         <tbody>{(Object.keys(featureLabels) as (keyof typeof featureLabels)[]).map(key => {
-          const value = operations.features[key];
+          const value = features[key];
           return <tr key={key}><th scope="row">{featureLabels[key]}</th>
             <td>{value.requested === null ? "Unavailable" : value.requested ? "On" : "Off"}</td>
             <td><span className={value.effective ? "admin-status online" : "admin-status"}>{value.effective === null
@@ -109,7 +109,7 @@ export function IntegrationsPage() {
         <p>Private activation requires relay privacy and controlled rejection checks, template verification and explicit approval.</p>
       </section>
     </div>
-    <FeatureAvailability operations={operations} />
+    <FeatureAvailability features={operations.features} />
   </div>;
 }
 
@@ -286,6 +286,6 @@ export function Dashboard({ operations, revision }: { operations: Operations | n
         {revision ? <p><a href="/admin/configuration-history">{revision.description || revision.id.slice(0, 12)}</a></p> : <p>Unavailable.</p>}
       </section>
     </div>
-    {operations && <FeatureAvailability operations={operations} />}
+    {operations && <FeatureAvailability features={operations.features} />}
   </div>;
 }

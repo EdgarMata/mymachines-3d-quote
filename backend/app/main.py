@@ -81,6 +81,7 @@ app.include_router(admin_router(
     configuration=configuration_store,
     operational_features=lambda: commercial_features,
     environment=api_settings.environment,
+    storage_root=lambda: PROJECT_ROOT,
 ))
 app.add_exception_handler(RequestValidationError, validation_error)
 app.add_exception_handler(ResponseValidationError, response_error)

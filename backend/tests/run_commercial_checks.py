@@ -91,6 +91,7 @@ def main(*, context_only=False):
             required = {
                 "config/pricing.demo.json", "config/printing.json",
                 "backend/app/admin_operator.py", "backend/app/admin_routes.py", "backend/app/admin_operations.py",
+                "backend/app/admin_maintenance.py", "backend/app/services/storage_inventory.py",
                 "backend/app/main.py", "backend/app/services/admin_auth.py",
                 "backend/app/configuration_operator.py", "backend/app/configuration_routes.py",
                 "backend/app/services/configuration_models.py", "backend/app/services/configuration_store.py",
@@ -104,6 +105,7 @@ def main(*, context_only=False):
                 "frontend/src/admin/PrintProfiles.tsx", "frontend/src/admin/profileConfiguration.ts",
                 "frontend/src/admin/AnalyticsSettings.tsx", "frontend/src/admin/CommercialOperations.tsx",
                 "frontend/src/admin/commercialOperations.ts",
+                "frontend/src/admin/Maintenance.tsx", "frontend/src/admin/StorageSettings.tsx", "frontend/src/admin/maintenance.ts",
                 "frontend/index.html", "frontend/package.json", "frontend/package-lock.json",
                 "frontend/public/appearance.js", "frontend/src/App.css", "frontend/src/App.tsx",
                 "frontend/src/admin/Admin.tsx", "frontend/src/admin/admin.css",

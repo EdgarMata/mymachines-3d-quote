@@ -43,10 +43,9 @@ existing commercial pricing schema. `catalogue` holds the printing defaults,
 machines, availability, materials, qualities and profile basenames.
 `machine_order` explicitly records selection priority when the default printer
 does not fit. The `integrations`, `analytics` and `storage` sections each
-start with `schema_version: 1`. Analytics accepts an optional typed
-`preferences` object. Leaving it absent preserves the canonical legacy
-document and its revision digest. The integrations and storage sections
-remain reserved.
+start with `schema_version: 1`. Analytics and Storage accept optional typed
+`preferences` objects. Leaving them absent preserves the canonical legacy
+document and its revision digest. The integrations section remains reserved.
 
 Validations cover exact pricing coverage for machines and materials, finite
 rates and positive technical dimensions, valid defaults, unique material
@@ -255,5 +254,10 @@ analytics preferences and read-only integration status. The preferences follow
 the shared draft, audit and revision lifecycle. The deployment remains the
 runtime authority and integrates the approved values for both API and worker.
 Private paths, destination bindings and credentials stay outside configuration
-exports. MM-011F will extend storage, security and audit operation.
+exports. MM-011F adds storage preferences and protected runtime and audit
+views. Storage proposals stay in the shared revision workflow. Applying new
+limits requires a separately approved deployment and allocation checks.
+[Storage and security administration](STORAGE_AND_SECURITY_ADMINISTRATION.md)
+Review the [revision and audit capacity procedure](STORAGE_AND_SECURITY_ADMINISTRATION.md#security-sessions-and-audit)
+before preparing an activation or rollback close to a limit.
 The existing release gates remain in the [roadmap](ROADMAP.md).

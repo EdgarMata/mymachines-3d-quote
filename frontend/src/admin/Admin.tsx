@@ -4,6 +4,7 @@ import ConfigurationHistory from "./ConfigurationHistory";
 import ConfigurationSettings, { type SettingsSection } from "./ConfigurationSettings";
 import type { ConfigurationRevision } from "./configuration";
 import { AnalyticsReport, Dashboard, IntegrationsPage } from "./CommercialOperations";
+import { SecurityPage, StoragePage } from "./Maintenance";
 import type { Operations } from "./commercialOperations";
 import "./admin.css";
 
@@ -203,6 +204,8 @@ export default function Admin() {
               : path === "/admin/configuration-history" && csrf
                 ? <ConfigurationHistory csrf={csrf} onUnsafeToLeave={setUnsafeToLeave} />
               : path === "/admin/integrations" ? <IntegrationsPage />
+              : path === "/admin/security" ? <SecurityPage />
+              : path === "/admin/storage" && csrf ? <StoragePage csrf={csrf} onUnsafeToLeave={setUnsafeToLeave} />
               : path === "/admin/analytics" && csrf ? <div className="configuration-stack">
                 <AnalyticsReport onOrigin={setApplicationOrigin} />
                 <ConfigurationSettings section="analytics" csrf={csrf} onUnsafeToLeave={setUnsafeToLeave}

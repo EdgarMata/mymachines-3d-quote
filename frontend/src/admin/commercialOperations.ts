@@ -11,12 +11,13 @@ export type AnalyticsPreferences = {
 };
 
 const retentionUnits = [["days", 86400], ["h", 3600], ["min", 60], ["s", 1]] as const;
-const storageUnits = [["MiB", 1024 ** 2], ["KiB", 1024], ["B", 1]] as const;
+const storageUnits = [["GiB", 1024 ** 3], ["MiB", 1024 ** 2], ["KiB", 1024], ["B", 1]] as const;
 type Units = readonly (readonly [string, number])[];
 
 function formatQuantity(value: number, units: Units) {
   // Use smaller units when a short decimal would lose precision.
-  const [unit, factor] = units.find(([, size]) => value >= size && value * 1000 % size === 0) ?? units[units.length - 1];
+  const scaled = BigInt(value) * 1000n;
+  const [unit, factor] = units.find(([, size]) => value >= size && scaled % BigInt(size) === 0n) ?? units[units.length - 1];
   return `${value / factor} ${unit === "days" && value === factor ? "day" : unit}`;
 }
 
@@ -40,6 +41,8 @@ export const formatRetention = (seconds: number) => formatQuantity(seconds, rete
 export const formatDatabaseBudget = (bytes: number) => formatQuantity(bytes, storageUnits);
 export const parseRetention = (text: string) => parseQuantity(text, retentionUnits, 60, 90 * 86400);
 export const parseDatabaseBudget = (text: string) => parseQuantity(text, storageUnits, 128 * 1024, 64 * 1024 ** 2);
+export const parseStorageDuration = (text: string, maximum: number) => parseQuantity(text, retentionUnits, 1, maximum);
+export const parseStorageCapacity = (text: string, minimum: number, maximum: number) => parseQuantity(text, storageUnits, minimum, maximum);
 
 export const eventLabels = {
   application_visit: "Page observations",
@@ -163,7 +166,7 @@ export function reportQuery(range: DateRange, now = new Date()) {
   return new URLSearchParams({ from: String(start), to: String(end), by_campaign: String(range.byCampaign) });
 }
 
-async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function readOperation<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/admin${path}`, { signal });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
@@ -172,10 +175,10 @@ async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
   return response.json();
 }
 
-export const getOperations = (signal?: AbortSignal) => read<Operations>("/integrations", signal);
+export const getOperations = (signal?: AbortSignal) => readOperation<Operations>("/integrations", signal);
 
 export const getReport = (range: DateRange, signal?: AbortSignal) =>
-  read<ReportFrame>(`/analytics/report?${reportQuery(range)}`, signal);
+  readOperation<ReportFrame>(`/analytics/report?${reportQuery(range)}`, signal);
 
 export function campaignInputs(campaign?: Campaign): CampaignInputs {
   return Object.fromEntries(campaignFields.map(key => [key, campaign?.[key] ?? ""])) as CampaignInputs;
