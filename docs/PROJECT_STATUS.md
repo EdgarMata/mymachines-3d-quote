@@ -16,6 +16,20 @@
   Public launch requires separate qualification and approval.
   [Roadmap](ROADMAP.md)
 
+## OPS-RESOURCE-001 — development resource governance
+
+- Added permanent resource governance, a read-only preflight utility and
+  focused tests. Development work uses impact-based validation and retains
+  the applicable final integration and release checks.
+  [Development resource guide](DEVELOPMENT_RESOURCES.md)
+- Five synthetic tests passed. A live WSL check verified Windows and Linux
+  space independently and blocked a heavy budget and a missing bulk path.
+- Reviewed the project validation harnesses and inventoried the existing
+  operational artifacts by read-only metadata. Detailed measurements and
+  artifact dispositions remain operator evidence. Existing artifacts,
+  Docker resources and host settings were preserved. Any cleanup, transfer
+  or VHDX maintenance requires separate approval.
+
 ## Operational maintenance — Odoo worker API key rotation
 
 - Rotated the production CRM worker's RPC-only key for the same Portal

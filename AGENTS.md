@@ -16,8 +16,44 @@ Build a robust, maintainable, open-source FDM instant quotation service for MyMa
 - Preserve native AMD64 and ARM64 builds, pinned OrcaSlicer release/checksums, and CI on both architectures.
 - Preserve existing quotation behavior, orientation, machine selection and pricing regressions. Keep internal costs and filesystem details out of public responses. The current public repository uses demonstration pricing, not validated commercial prices.
 - Prefer shared validation/service functions over duplicate endpoint logic. Bound uploads, parsing, slicing concurrency, execution time, temporary storage and response data. Treat all uploaded geometry and metadata as untrusted.
-- Add regression tests for security and behavior changes. Run the existing test suite before and after changes; use the Docker backend when validating OrcaSlicer integration.
+- Add regression tests for security and behavior changes. Use impact-based validation during development and establish a targeted baseline when needed to distinguish a regression. Complete all applicable integration and release checks before acceptance. Use the Docker backend when validating OrcaSlicer integration.
 - Do not expose the current internal deployment publicly or execute the image publication workflow until the maintainer approves the relevant security and licensing gates.
+
+## Development resource governance
+
+- Before a resource-intensive operation, identify the actual execution
+  environment and verify physical host space, free space on affected
+  filesystems, available memory and CPU, and relevant I/O headroom. On
+  Windows/WSL, measure Windows physical volumes independently of Linux
+  filesystem space. Estimate peak overlap of inputs, intermediate files,
+  outputs and recovery copies. Apply configured reserves and safety-stop
+  thresholds to projected space. Block when the estimate, storage backing
+  or necessary evidence is unavailable.
+- Keep source and Git metadata on the native Linux filesystem. Prefer
+  configured bulk storage for compatible large downloads, archives, caches
+  and temporary output. Stop if a required destination is unavailable.
+  Keep active databases and permission-, locking- and durability-sensitive
+  tests on a qualified Linux filesystem. Preserve existing private storage
+  and credential protections. Verify Windows ACLs before considering a
+  Windows-mounted path for restricted evidence.
+- Classify generated data as disposable, reusable cache or retained
+  evidence. Clean current-task disposable data only inside explicitly
+  owned workspaces. Reuse valid caches and preserve evidence needed for
+  reproducibility, security, qualification, recovery and rollback. Obtain
+  explicit approval before deleting or relocating pre-existing artifacts.
+- Check identities and freshness before reusing images, layers, caches
+  and downloaded dependencies. Avoid unnecessary rebuilds, parallel heavy
+  work on constrained hosts and repeated diagnostics without a technical
+  reason. Use focused tests during development and finish the applicable
+  integration and release validation before acceptance. Preserve all
+  application acceptance criteria and security standards.
+- Stop safely on a resource breach. Keep useful failure evidence, leave
+  active resources, shared caches and rollback material under their
+  existing ownership, and verify any claimed physical space recovery.
+  For resource-intensive work, report the preflight, measured peaks,
+  reuse, generated artifacts, cleanup, retained evidence and remaining
+  limits.
+  [Development resource guide](docs/DEVELOPMENT_RESOURCES.md)
 
 ## Project status and release boundaries
 [Project status](docs/PROJECT_STATUS.md) is authoritative for implementation,

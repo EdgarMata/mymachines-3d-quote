@@ -172,6 +172,7 @@ Estimated prices can require technical review before manufacturing.
 | Integrations | [Odoo integration](docs/ODOO_INTEGRATION.md) · [Commercial delivery](docs/COMMERCIAL_DELIVERY.md) · [Transactional email](docs/TRANSACTIONAL_EMAIL.md) |
 | Analytics, storage and security | [Commercial analytics](docs/COMMERCIAL_ANALYTICS.md) · [Storage, security and audit](docs/STORAGE_AND_SECURITY_ADMINISTRATION.md) · [Temporary storage](docs/TEMPORARY_STORAGE.md) |
 | Planning and evidence | [Roadmap](docs/ROADMAP.md) · [Project status](docs/PROJECT_STATUS.md) |
+| Development resources | [Resource preflight and artifact handling](docs/DEVELOPMENT_RESOURCES.md) |
 
 ## Contributing
 
