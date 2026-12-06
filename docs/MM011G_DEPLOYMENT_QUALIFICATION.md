@@ -33,7 +33,7 @@ operator's private records.
 
 | Component | Required change or verification |
 | --- | --- |
-| Frontend | Update together with the API. Serve the static quote and administration bundles, `appearance.js` and SPA deep links from `nginx:1.28-alpine`. The `node:24-alpine` build stage supplies the bundles. Qualify routing and private HTTPS before enabling the admin API. |
+| Frontend | Update together with the API. Serve the static quote and administration bundles, `appearance.js` and SPA deep links. MM-011G.2C proposes a digest-pinned Nginx 1.30.8 Alpine base. The `node:24-alpine` build stage supplies the bundles. Qualify routing and private HTTPS before enabling the admin API. |
 | Backend | Use the matching FastAPI image based on `python:3.13-slim` with one Uvicorn process. The official OrcaSlicer AppImage is pinned at **2.4.2**, with separate SHA-256 checks for native AMD64 and ARM64. Preserve the private pricing mount, effective quotation limits and approved profiles. |
 | Worker | Qualify the compatible `backend/worker.Dockerfile` image (`python:3.13-slim`). Update the worker if the current artifact cannot be verified against the candidate contracts. Only this process gets the read-only Odoo secret mount and the existing private RPC network. It has no published ingress, a read-only root filesystem and bounded tmpfs. Preserve its destination binding and existing approved CRM scope. |
 | Persistence and settings | Keep the existing commercial store. Provision separate private admin and managed configuration stores. Keep optional analytics storage independent if already required for approved evidence. Review API and worker settings together. |
@@ -396,9 +396,10 @@ production under the isolated authorization. Record base images, platform,
 checksums, SBOMs and runtime limits. Establish egress isolation before
 starting services. Runtime networks must reach only the isolated peers and
 test clients, with no route to production Odoo or external delivery services.
-Use dedicated test certificates, credentials, data stores and mounts. The
-optional isolated Odoo/PostgreSQL destination must use synthetic state and
-no SMTP transport outside that environment.
+Use dedicated test certificates, synthetic credentials, data stores and
+mounts. The completed production credential rotation is separate from this
+phase. The isolated Odoo/PostgreSQL destination uses synthetic state and
+allows no external SMTP transport.
 
 1. Seed a schema 3 commercial store with synthetic CRM and email receipts,
    held events, a retained STL and an ambiguous prior delivery for recovery.
@@ -442,6 +443,260 @@ check specifically needs actual retained data, state which records cannot be
 represented synthetically and seek separate approval for the minimum isolated
 copy, its handling and removal before proceeding.
 
+### Local AMD64 evidence
+
+The candidate images were built from the approved sources. The isolated
+AMD64 functional tests used a writable ext4 bind and synthetic fixtures.
+Profile migration, real slicing across activation and exact-byte rollback,
+workspace leases, bounded SQLite contention and private HTTPS administration
+passed. At the proposed storage limits, the real 50 MiB input was retained
+byte for byte while the API cleaned expired records and a separate worker
+recorded a synthetic CRM receipt. The held mail remained untouched. At a
+tighter budget, a second insert was rejected atomically. A 16-part model
+estimated successfully. The 49-part case hit the existing slicer deadline
+and returned a controlled HTTP 504. The local peak measurements include a
+50 MiB multipart spool and approximately 435 MiB in the API cgroup, 155 MiB
+OrcaSlicer RSS, 61 MiB in the worker cgroup and 63 MiB in the proxy cgroup.
+Keep the runtime limits pending measurements under representative native
+ARM64 load.
+
+The proxy qualification used an isolated Nginx edge and no published host
+ports. Use explicit login locations at both proxy layers so the body cap and
+forwarding policy apply together. Qualify the actual NPM and ASGI peer trust
+independently. The disposable Odoo test verified reconciliation without
+resubmitting the committed request. The AMD64 artifact evidence includes
+frontend and worker SPDX inventories and the backend's Debian and Python
+package inventory. The embedded slicer and native ARM64 release artifacts
+still require the exact-image security and license checks below. Keep scoped
+delivery evidence, the next credential expiry and raw qualification data in
+restricted records.
+
+The combined recovery rehearsal restored the private SQLite stores and the
+synthetic Odoo PostgreSQL dump and filestore into separate volumes. Verify the
+owner and permissions of the restored Odoo volume root as well as archived
+files before starting Odoo. Wait for the final PostgreSQL listener before
+restoring into a newly initialized destination. The rehearsal preserved the
+post-checkpoint receipt in its original environment, reconciled an ambiguous
+lease by lookup only, and checked that a mismatched destination reached review
+without delivery. Restored operator sessions were revoked. The previous
+application revision gave the same real quote in legacy JSON mode, and its
+worker read a restored schema-3 copy. Verify executable image inputs keep
+their required source permissions when building the rollback artifact.
+
+### Native ARM64 shared-host attempt
+
+Health probes passed before and after the shared-host attempt. The laboratory
+used a bounded ext4 filesystem backed by the same physical storage as
+production. The I/O safeguard stopped the first native build during backend
+dependency installation. Candidate artifact export and the native runtime
+rehearsal remain pending. The operator record retains the host measurements,
+thresholds, configuration and stop evidence. Reuse the AMD64 evidence and
+repeat only the outstanding
+native checks on a dedicated ARM64 host with writable ext4 and independent
+storage. Keep artifact acquisition separate from runtime and transfer the
+exact qualified archives privately. Recheck storage and production health
+when loading those archives during an approved maintenance window.
+
+[CI run 47531924220](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47531924220)
+passed all three jobs. Its ARM64 frontend and backend SPDX inventories are
+available. CI retained inventories without deployable image archives or an
+ARM64 worker inventory. Preserve the approved source identity, resolved base
+digests and slicer checksum, then record the image IDs and archive checksums
+after a successful native build. Deploy only the exact reviewed artifact set.
+
+### Qualification results
+
+The AMD64 column covers isolated synthetic evidence. The ARM64 column covers
+the outstanding deployment qualification. CI signals are called out where
+relevant.
+
+| Qualification | AMD64 | ARM64 |
+| --- | --- | --- |
+| Build and test approved source in CI | Passed | Passed |
+| Protect production during the shared-host attempt | Not applicable | Passed. The stop guard acted and production health checks remained stable. |
+| Shared-host build, disk isolation and resource safety | Not applicable | Failed. The I/O stop threshold was reached before the backend image completed. |
+| Matching deployable frontend, API and worker, exact provenance and inventories | Not verified | Not verified. CI retained frontend and backend inventories only. |
+| Private mounts and runtime network isolation | Passed | Not verified. Only source and build acquisition were staged. |
+| Persistent SQLite contention, lease ownership and fencing | Passed | Not verified in the target isolated runtime. |
+| Concurrent capture, cleanup and worker reconciliation | Passed | Not verified |
+| Exact 50 MiB upload, slicing and retained STL integrity | Passed | Not verified |
+| Capacity exhaustion and atomic rollback | Passed | Not verified |
+| Ordinary and higher-cost real slicing, timeout and measured runtime peaks | Passed | Not verified. CI real slicing does not include this resource rehearsal. |
+| Temporary workspace recovery after interruption | Passed | Not verified in the target isolated runtime. |
+| Configuration bootstrap, profile initialization and migration, exact rollback and receipt provenance | Passed | Not verified. CI covers ordinary integration checks. |
+| Generic private TLS proxy, trusted scheme, private route families, administrator session and login controls | Passed | Not verified on the intended edge. |
+| Exact NPM HTTPS chain and reviewed quotation vhost configuration | Not applicable | Not verified |
+| Coordinated SQLite, PostgreSQL and filestore restoration and compatible application and worker rollback | Passed | Not verified |
+| Held email and receipt preservation, no replay, ambiguous lookup and destination mismatch | Passed | Not verified with the native candidate. |
+| Candidate feature gates and service health | Passed | Not verified. The current production baseline stayed healthy during the attempt. |
+| Exact-artifact vulnerability, provenance and license disposition | Not verified | Not verified |
+| Production upgrade, delivery changes or restoration | Not applicable | Not applicable |
+
+## MM-011G.2C off-host ARM64 qualification
+
+The ARM64 job in [CI run 47531924220](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47531924220)
+completed ordinary native builds and tests. The isolated AMD64 rehearsal
+supplies affirmative functional and recovery evidence. The ARM64 production-host
+attempt stopped at the I/O threshold. Preserve all three records and keep the
+production host out of the build path.
+
+### Hosted runner feasibility and budgets
+
+GitHub lists `ubuntu-24.04-arm` for public repositories as a native Linux
+VM with 4 vCPU, 16 GB RAM and 14 GB SSD. Measure actual available space
+before work begins on each fresh VM, including Docker storage, the test
+bind and the scanner import. Record the filesystem type and test SQLite
+locks on a writable ext4 bind. An inventory of runner tools, filesystem
+type or nominal disk size cannot establish contention behaviour. Docker
+layers, builder cache and archives may consume the same pool. Standard
+hosted jobs have a six-hour execution ceiling. This workflow budgets 5,
+90 and 45 minutes for its respective jobs. Use standard hosted compute for
+this repository's own software qualification and review organization
+settings, Actions usage and artifact storage before dispatch.
+[Hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) ·
+[Actions limits](https://docs.github.com/en/actions/reference/limits) ·
+[Acceptable Use Policies](https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies)
+
+| Workload | Evidence and provisional budget |
+| --- | --- |
+| Sequential native application builds and focused tests | ARM64 Node, Python and Nginx base layers total approximately 135 MB compressed across their registry manifests. The verified ARM64 slicer AppImage is about 129 MiB and its inspected payload expands to about 375 MiB. On AMD64, the previous API, frontend and worker sizes reported by Docker were approximately 1.64 GB, 94 MB and 176 MB respectively. Budget 4–6 GiB for application images, build cache and intermediate layers. The candidate job requires at least 7 GiB free initially and checks space again between phases. Actual peak remains unmeasured on GitHub. |
+| Quote tests and persistent state | AMD64 measured a 50 MiB upload spool, a roughly 435 MiB API cgroup peak and roughly 62 MiB main SQLite file during rejection. The native harness uses a 64 MiB commercial main-file budget for the rejection scenario, a 512 MiB API scratch mount and the existing 60-second slice deadline. Use enough space for journals, proxy buffering and retained data. Record elapsed time and cgroup peaks on ARM64. |
+| NPM, Odoo and PostgreSQL rehearsal | The surveyed official ARM64 NPM 2.17.1, Odoo 18 and PostgreSQL 16 descriptors total about 1.32 GB compressed. Reserve an estimated 4–6 GiB for their layers and 2–4 GiB for synthetic state, checkpoints and restore overlap. Pin the actual versions for the next rehearsal and measure those exact inputs. The planned recovery uses version-matched fixtures and a compatible previous application and worker. |
+| Exact artifact export and scanner | Allow an estimated 1–3 GiB for sequential compressed image archives and workspace. The earlier downloaded Grype DB occupied about 3.5 GiB during import, before validating it. The scanner has its own VM and an 8 GiB starting free-space requirement for the database, import and report. |
+
+These are planning allowances and observed measurements as labelled. The
+14 GB runner warrants a focused rehearsal with explicit checks of the
+actual pool. Plan the full rehearsal on an authorized independent ARM64
+machine with 4 vCPU, 16 GiB RAM and an initial 40 GiB ext4 SSD allocation.
+Measure overlap before reducing that estimate. Reuse an existing spare
+ARM64 host if available. A temporary paid runner needs separate approval.
+
+The local AMD64 runtime fixture using the patched Nginx base and existing
+frontend bundles passed the 50 MiB checks on a Docker-managed ext4 volume.
+The real estimate, retained request and capacity rejection took 2.471,
+26.448 and 10.644 seconds respectively. The API and proxy cgroups peaked at
+about 373 MiB and 61 MiB. On the initial WSL bind, the request committed and
+the gateway returned a non-JSON response. The direct volume run completed
+both responses and verified exact bytes and atomic queue state with the
+existing limits. A full local frontend rebuild hit its command deadline
+during the Node build. Treat the runtime checks and the hosted ARM64 build
+as distinct evidence.
+
+### Manual workflow and artifact identity
+
+The proposed [qualification workflow](../.github/workflows/qualification.yml)
+uses `workflow_dispatch` on `main` with read-only contents permissions.
+It has no pull-request trigger, persistent checkout credential, production
+endpoint or deploy stage. The first job surveys the runner. Candidate mode
+adds a sequential native build of frontend, backend and worker, then runs
+the existing proxy, HTTP and price checks, real slicing and a 50 MiB exact
+retention/rejection check, persistent SQLite contention, lease fencing,
+configuration and profile migration and rollback checks. Those phases use
+the same image set in one job. Its package inventory step records image IDs,
+architecture, source revision, pinned base references, build digests and
+checksums. Build acquisition precedes the isolated tests. Containers use
+no network or a disposable internal bridge without a gateway or published
+ports. Prices, geometry and durable records are synthetic.
+
+The separate scanner job downloads only the same attempt's checksummed
+SPDX and metadata. It validates the source and architecture and records
+the date and schema of one imported Grype database and package match
+details. The public workflow's scope ends with the findings. Coordinate
+full NPM HTTPS, high-cost timeout and concurrent cleanup/worker cases,
+and matching Odoo/SQLite/filestore recovery on a dedicated host or in an
+approved isolated environment with private access to the exact images.
+Run the relevant checks on the final retained image set. Reuse the
+architecture-independent AMD64 evidence for procedure design and comparison.
+The existing publication workflow builds frontend and backend images for
+GHCR in its own run. Those builds have their own artifact identities and
+leave out the delivery worker. Keep that workflow outside qualification.
+
+The hosted job uploads SPDX and selected identity and scan fields for
+seven days. Binaries expire with the ephemeral VM. A later build using
+the same Git revision or Docker base digests can resolve different PyPI
+or APT inputs. Record the actual installed package inputs and preserve the
+tested output. Once approved, retain the exact images from a full
+qualification in a restricted operator store. Use `docker image save`
+by verified ID and architecture, one archive at a time, and record its
+SHA-256, byte length, local image ID, platform manifest and config digest
+where available, source commit, base digests, build metadata, SPDX,
+advisory dispositions, notices and corresponding source. A signed
+manifest or independently verified checksum list binds the archives to
+that review. Restore once into a disposable engine and verify the loaded
+IDs before release approval.
+
+For an approved retention operation on the dedicated host, use one
+manifest-approved image ID and archive name at a time:
+
+```bash
+set -o pipefail
+test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image_id")" = linux/arm64
+docker image save --platform linux/arm64 "$image_id" | gzip -1 > "$archive"
+sha256sum "$archive"
+```
+
+Attach the checksum to the signed or independently verified image record.
+In the authorized import rehearsal, check the hash before invoking
+`docker image load --platform linux/arm64 --input "$archive"`. Inspect the
+loaded identity and architecture before assigning the private Compose tag.
+Check the Docker API support for the platform options during preflight.
+
+Users with repository read access can download workflow artifacts. Public
+repo retention can be configured up to 90 days. GitHub documents artifact
+storage allowances by plan, and the upload action limits artifacts per
+job. Check the actual account limits and reported sizes. Treat upload as
+distribution even with a short expiry. Candidate archives, caches used as
+binary handoff, GHCR uploads and transfers to another party require
+separate authorization and completed notices and corresponding-source
+review. An approved restricted repository or controlled private artifact
+store could enable a future exact binary handoff. The current workflow
+uses the public repository for inventories and review data only.
+[Downloading artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) ·
+[Artifact retention settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository) ·
+[Upload action limits](https://github.com/actions/upload-artifact)
+
+### Off-host acceptance and execution approval
+
+| Evidence class | Existing evidence | MM-011G.2C and remaining acceptance |
+| --- | --- | --- |
+| Native architecture and ordinary slicing | Passed in CI | Confirm ARM64 host, daemon, base and candidate images. Run real slicing and focused checks on the retained candidate. |
+| Filesystem and resource limits | Passed on AMD64 ext4. ARM64 shared-host build stopped. | Check runner filesystem and free space, persistent locking, leases, capacity rejection and 50 MiB retention. Repeat measured high-cost slicing, concurrent capture, cleanup and native delivery on the exact retained set. |
+| HTTPS trust and login | Passed on the synthetic AMD64 chain | Check the candidate inner proxy, then qualify the exact proposed NPM build with test TLS, both admin route families, canonical forwarding, exact Origin and CSRF, secure cookies, rate limits and no bypass. |
+| Recovery and receipts | Passed with synthetic AMD64 services | Rehearse on retained ARM64 images with synthetic checkpoint, SQLite, PostgreSQL and filestore, old application and worker, original destination binding and receipt lookup without replay. |
+| Exact binaries, security and licenses | Partial inventories and targeted matches | Retain and verify final archives. Resolve materially exposed findings and review the native libraries, build inputs, notices and corresponding-source availability. |
+| Actual production acceptance | Existing private rollout healthy at inventory time | Separate approval and measured import, disk and runtime checks, HTTPS, production pricing and profile parity, receipt and held-event preservation, and rollback criteria. |
+
+Approval is required to commit and push this proposal to `main` and dispatch
+the reviewed revision. Approve the `preflight` survey and separately approve
+the `candidate` scope if resources allow, including its synthetic build,
+tests, current database download and public inventory/scan retention. Keep
+the existing CI and publication workflows intact. Binary retention channel,
+any paid infrastructure, NPM maintenance and production operations require
+their own decisions.
+
+### Bounded production transfer and import
+
+After separate authorization, stage and verify one checksummed compressed
+archive at a time in private storage. Recheck the archive bytes, registry or
+config identity and the ARM64 platform against the approved manifest. Budget
+the old and new Docker layers, compressed archive, decompression or daemon
+temporary storage, active databases, journal growth and recovery copies.
+Measure the actual backing pool and rehearse the import with the expected
+Docker engine and filesystem before agreeing a window.
+
+Use an authenticated, rate-bounded transfer and separate transfer from
+import. Import serially without concurrent builds, scans, large backups or
+application replacement. Apply the approved I/O, memory, disk and
+service-health limits from the restricted operator record.
+Client-side rate controls alone leave Docker daemon writes unconstrained.
+Prove that the chosen procedure stops further work safely on pressure and
+wait for daemon I/O to settle after any interrupted import. Keep existing
+services running and hold the cutover if an import cannot be safely
+contained. Verify every loaded image and render the approved production
+Compose configuration with the local tags and `pull_policy: never`. Keep
+the current images and verified recovery copy throughout the approved
+maintenance and acceptance checks.
+
 ## Dependency and license decisions
 
 A read-only refresh of `npm audit --json` against the approved frontend
@@ -476,20 +731,142 @@ of public distribution through a focused dependency review. Use native CI
 and repeat targeted audits against the resulting lockfiles and image digests.
 No package upgrades are part of this plan.
 
+### Native artifact evidence available before a dedicated run
+
+The ARM64 CI frontend inventory records Nginx `1.28.3-r1` on Alpine 3.23.
+Alpine lists `CVE-2026-42533` as fixed in `1.28.3-r6` and
+`CVE-2026-118899` as fixed in `1.28.3-r8`. Prioritize the regex-map
+finding because the frontend ships and proposes regex maps. The TLS
+request-body finding primarily requires disposition at the outer edge,
+which terminates HTTPS. Review a narrowly scoped patched frontend base
+before approving an artifact; repeat native proxy tests against that exact
+image. The image serves the static browser application, with the Node
+build stage outside the final filesystem. The ARM64 CI API inventory covers
+Debian, Python and identified browser dependencies bundled inside OrcaSlicer.
+The native worker's inventory remains open. Produce deployment SBOMs from
+the exact exported images, including the frontend's bundled application
+dependencies and any native files with incomplete scanner metadata.
+[Alpine 3.23 security database](https://secdb.alpinelinux.org/v3.23/main.json)
+
+A targeted version comparison checked the 20 PyPI packages in the ARM64
+backend CI inventory against 64 published advisory ranges in the Anchore
+database built on 2026-12-05 at 06:20 UTC. The checked ranges returned zero
+matches. Grype 0.122.1's local database import was interrupted before
+validation completed. The targeted result covers the identified Python
+packages and their published version ranges. Full OS, Python, bundled
+browser code, native library and runtime scans on the deployable artifacts
+remain required.
+
+The official ARM64 OrcaSlicer 2.4.2 AppImage was verified against the
+repository and upstream SHA-256 and inspected offline. Its extracted native
+runtime contains Expat, liblzma, libmspack and zlib. The launcher prepends
+the bundled library directory and the ARM64 executable links to all four.
+Expat identifies itself as `2.6.1` and liblzma as `5.4.5`. Verify
+vendor backports and XML reachability for the bundled Expat, including
+`CVE-2026-93990`. Review the packaged zlib against its native advisories
+and confirm the source and patch level of libmspack. The quotation CLI
+processes STL inputs. Confirm which functions it calls before assigning
+exposure to findings in other parsers or desktop functions.
+[Upstream ARM64 release asset](https://github.com/OrcaSlicer/OrcaSlicer/releases/expanded_assets/v2.4.2) ·
+[Expat upstream changelog](https://github.com/libexpat/libexpat/blob/master/expat/Changes) ·
+[zlib security fixes](https://www.zlib.net/zlib.html)
+
+Keep the deployed proxy versions and exact artifact evidence in the
+restricted operator record. Check the reviewed candidate's exact images
+and packaged backports against the relevant public advisories. Review TLS,
+request rewriting and certificate management before rollout and require
+independent patch evidence for the TLS and management paths.
+[Nginx advisories](https://nginx.org/en/security_advisories.html) ·
+[OpenResty 1.29.2.x backports](https://openresty.org/en/changelog-1029002.html) ·
+[OpenResty 1.31.9.x backports](https://openresty.org/en/changelog-1031009.html) ·
+[NPM certificate-management advisory](https://github.com/advisories/GHSA-4pgp-q8h4-9wxm) ·
+[Upstream fix comparison](https://github.com/NginxProxyManager/nginx-proxy-manager/compare/a5db5ed...v2.15.1)
+
+### MM-011G.2C security decisions
+
+The proposed frontend change uses the official `nginx:1.30.8-alpine`
+index `sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3`.
+The registry manifest and APK database were verified for ARM64 and AMD64.
+Both contain Nginx `1.30.8-r1` on Alpine `3.24.4-r0`. Alpine's 3.24
+security database lists fixes for `CVE-2026-42533` at Nginx `1.30.4-r0`,
+the November HTTP/TLS set including `CVE-2026-118899` at `1.30.7-r0`,
+and `CVE-2026-132779` at `1.30.8-r0`. The patch changes only the
+frontend runtime base. The verified base still carries `libssl3` and
+`libcrypto3` at `3.5.9-r1`, while Alpine records later OpenSSL fixes at
+`3.5.9-r2` and `3.5.10-r0`. OpenSSL rates the 3.5.10 release fixes Low
+or below. Several concern QUIC, TLS, or certificate-processing paths.
+The configured inner proxy listens on HTTP and forwards to HTTP. Verify
+the effective module configuration and prefer a current supported digest
+or a separately reviewed pair of fixed Alpine packages if required.
+The outer TLS edge has its own patch assessment.
+[Official image definition](https://github.com/docker-library/official-images/blob/master/library/nginx) ·
+[Alpine 3.24 security database](https://secdb.alpinelinux.org/v3.24/main.json) ·
+[NGINX advisories](https://nginx.org/en/security_advisories.html) ·
+[OpenSSL 3.5 release notes](https://openssl-library.org/news/openssl-3.5-notes/)
+
+Separate NPM maintenance is required before approving the new ingress.
+NPM `2.17.1` is a migration test target. Its release tag contains upstream
+fix `a5db5ed` for `CVE-2026-40519`; the verified ARM64 image config
+declares `OPENRESTY_VERSION=1.31.8.1`. Require packaged evidence of the
+OpenResty 1.31.9.1 HTTP/TLS fixes or equivalent downstream patches,
+including `CVE-2026-118899`, before selecting the production image.
+Review the later early-data issue against the packaged backports and
+effective TLS settings. Qualify an upstream NPM release supplying this
+patch coverage or a separately reviewed compatible rebuild. Keep
+management and certificate-management access restricted throughout.
+For the maintenance rehearsal, verify consistent backups of the NPM
+database, certificate/key files and configuration, and preserve the
+old immutable image. Verify restoration on a clone with synthetic
+configuration and certificates. Check migration, certificate renewal
+provider compatibility, access policies, both administration route
+families, necessary ordinary proxy routes, HTTPS and rollback. Qualify
+unrelated proxy hosts' continuity before requesting that maintenance.
+[NPM 2.17.1 release](https://github.com/NginxProxyManager/nginx-proxy-manager/releases/tag/v2.17.1) ·
+[ARM64 release tag fix ancestry](https://github.com/NginxProxyManager/nginx-proxy-manager/compare/a5db5ed...v2.17.1) ·
+[OpenResty 1.31.9.1 changes](https://openresty.org/en/changelog-1031009.html)
+
+| Surface | Evidence and narrow disposition |
+| --- | --- |
+| API OS and Python | The last native CI inventory identifies Debian Trixie, FastAPI 0.141.1, Starlette 1.10.0, Uvicorn 0.54.0 and WebKitGTK/JavaScriptCore `2.54.3-1~deb13u1`. Debian security lists that WebKitGTK version for Trixie. Recheck the final installed versions against Debian and PyPI advisories. Prior Python range comparisons do not cover the OS or ELF payload. Prioritize Python parsers, TLS and image/geometry code reachable from requests. WebKitGTK remains linked by OrcaSlicer and requires a separate CLI reachability and patch check. |
+| Delivery worker | Reuse its first-party runtime and Python standard library. The worker Dockerfile installs no application wheels. Scan the native base and bundled runtime, prioritizing outbound TLS, XML-RPC/XML parsing and private SQLite. Avoid transferring any worker credentials. |
+| Frontend build and browser | Review the lockfile separately for shipped browser libraries and Node-only build/lint tooling. The older findings for Vite, `cross-spawn` and lint tooling have distinct exposure from the static Nginx container. Correlate browser packages and notices with the exact bundles. |
+| OrcaSlicer | The exact AppImage hash and extracted library identities are available. Correlate Expat, liblzma, libmspack and zlib fingerprints to their patch provenance, call paths and license terms. Keep the 2.4.2 pin pending review. Any newer slicer requires pricing, profile and output regressions. |
+| Proxy | Compare NPM, its embedded OpenResty build, REST UI and Certbot/plugin dependencies with the actual listener and management exposure. Package inventory and source lineage provide inputs to a decision; qualify the effective runtime and backports before rollout. |
+
+[Debian WebKitGTK tracking](https://security-tracker.debian.org/tracker/source-package/webkit2gtk) ·
+[PyPI advisories](https://github.com/advisories?query=ecosystem%3Apip) ·
+[OrcaSlicer release assets](https://github.com/OrcaSlicer/OrcaSlicer/releases/expanded_assets/v2.4.2)
+
+### License disposition
+
 The repository is AGPL-3.0. The backend builds from the upstream OrcaSlicer
 2.4.2 AppImages and includes the upstream license and source reference.
 Confirm exact binary and source correspondence for both architectures,
 including required build/install materials. Verify provenance and terms for
 adapted OrcaSlicer presets, as well as notices and applicable source obligations
 for bundled JS, fonts and other assets, extracted native dependencies, base
-OS images and Python dependencies. Check source and notice availability for
-the actual artifact. Review applicable AGPL corresponding-source, network-use
-and conveyance terms before any private transfer or release that triggers
-them. Public publication also requires completing the redistribution review
-and separate owner approval. Do not rely on the public repository alone as
-evidence that an artifact's obligations are met.
+OS images and Python dependencies. For the private rollout, verify applicable
+corresponding-source access for users interacting with the covered program
+over the network and document the notices and source available for the exact
+artifact. Review conveyance obligations before transferring an archive to
+another party or service provider. Public redistribution separately requires
+verifying the corresponding-source mechanism, build/install materials, nested
+third-party notices and terms for all images, plus owner approval. The included
+project and slicer licenses and upstream release references are available.
+Exact-image completeness remains a release gate.
+The upstream licenses for Expat, zlib, libmspack and the XZ release
+are starting points. Identify the exact imported variants and notices.
+For libmspack, review the LGPL library and corresponding source and
+verify that the linked library can be replaced under the applicable
+license. Preserve the browser bundle dependency notices and any
+asset attribution. For the AGPL-covered program, review source access
+for remote users and separate conveyance obligations for binary handoff.
 [Project license](../LICENSE) · [Third-party notices](../THIRD_PARTY_NOTICES.md) ·
-[OrcaSlicer release and source](../third_party/orcaslicer/SOURCE.md)
+[OrcaSlicer release and source](../third_party/orcaslicer/SOURCE.md) ·
+[Expat license](https://github.com/libexpat/libexpat/blob/master/expat/COPYING) ·
+[zlib license](https://www.zlib.net/zlib_license.html) ·
+[libmspack library license](https://github.com/kyz/libmspack/blob/master/libmspack/COPYING.LIB) ·
+[XZ source releases](https://tukaani.org/xz/old.html)
 
 ## Separate Odoo API key rotation
 
@@ -531,6 +908,119 @@ scope and the frozen queue and email bindings.
    [Worker configuration](COMMERCIAL_DELIVERY.md)
 
 ## Staged rollout and decisions
+
+### Proposed quotation ingress changes
+
+Qualify this configuration in an isolated copy of the exact NPM runtime.
+Keep the current private access policy for the whole quotation origin,
+including `/admin`, `/api/admin` and their descendants. Apply changes only
+to the quotation virtual host. Preserve authenticated HTTP-to-HTTPS handling,
+the existing TLS policy and unrelated NPM hosts. Use the actual TCP peer
+as the client identity when NPM is the direct TLS listener.
+
+At the quotation TLS virtual host, replace the forwarding directives in the
+normal application location and the explicit `^/api/admin/login/?$` location.
+The quotation locations must use this policy in place of NPM's stock
+`proxy.conf` forwarding directives. Verify the effective configuration with
+`nginx -T` in the isolated lab. Preserve the private access list in both
+locations. Clear edge-only Basic credentials after the access decision.
+This private pilot keeps commercial endpoints disabled. Any future route
+requiring application bearer authorization needs its own ingress review.
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header Authorization "";
+proxy_set_header X-Real-IP $realip_remote_addr;
+proxy_set_header X-Forwarded-For $realip_remote_addr;
+proxy_set_header X-Forwarded-Proto https;
+proxy_set_header X-Forwarded-Scheme "";
+proxy_set_header Forwarded "";
+```
+
+Set `client_max_body_size 51m` for the quotation virtual host and
+`client_max_body_size 2k` for login with or without a trailing slash. Keep
+request buffering and the approved 30-second request-body inactivity limit.
+Keep the inner quotation request and connection limits, including for the
+explicit login location. The application enforces its separate persisted
+login rate and concurrent verification limits. Verify the behavior for
+requests with and without a declared body length.
+
+At the inner Nginx HTTP scope, classify the immediate peer and the effective
+scheme. Replace the illustrative address with the verified NPM address on
+the quotation network. Use that same address in the exact-IP real-IP trust
+file. Add the equivalent exact entry when an approved IPv6 peer is used.
+
+```nginx
+geo $realip_remote_addr $quote_edge_peer {
+    default 0;
+    192.0.2.10/32 1;
+}
+map "$quote_edge_peer:$http_x_forwarded_proto" $quote_effective_scheme {
+    default $scheme;
+    "1:https" https;
+}
+map "$quote_edge_peer:$uri" $quote_admin_peer_denied {
+    default 0;
+    ~^0:/(?:api/)?admin(?:/|$) 1;
+}
+```
+
+Use the return-only guard `if ($quote_admin_peer_denied) { return 403; }`
+at the inner server scope. Keep `real_ip_recursive off`, the canonical
+`X-Real-IP` source and existing ambiguous-address rejection. In both API
+locations send `X-Real-IP` and `X-Forwarded-For` from `$remote_addr`,
+`X-Forwarded-Proto` from `$quote_effective_scheme`, and clear `Forwarded`
+and `X-Forwarded-Scheme`. Configure `FORWARDED_ALLOW_IPS` in the API to the
+verified exact inner frontend peer on the backend network. Keep the frontend
+and API off published host ports. Restrict NPM management access separately
+and verify that clients cannot reach quotation services around the edge.
+Treat the whole proxy path as a readiness gate until the installed build
+and effective vhost have passed isolated HTTPS and rate-limit tests.
+
+### MM-011G.3 proposal for approval after qualification
+
+1. Record the approved frontend, API and worker IDs, archive hashes, source
+   and base digests in the restricted maintenance record. These IDs are
+   pending native qualification. Retain the compatible current images,
+   effective pricing and profile inputs, and the previous vhost configuration.
+2. Before agreeing a window, qualify the proposal using dedicated ARM64
+   storage. Measure the 2 CPU / 4 GiB API, 0.5 CPU / 256 MiB frontend and
+   0.5 CPU / 192 MiB worker envelope, including the 512 MiB API scratch and
+   16 MiB worker scratch mounts. Confirm the existing 60-second slicer
+   deadline, measured journal and buffer peaks, disk reserves and the
+   approved retention and payload budgets. Keep all limits provisional
+   until the measurements and headroom are reviewed.
+3. Keep the stores and their working files on persistent local storage.
+   Share only the commercial store between the API and worker, align
+   effective page, payload and retention settings, and preserve the
+   worker-only credential mount and private RPC destination. Provision
+   separate owner-only administration and managed configuration stores.
+   Protect any existing separately approved analytics store.
+4. Close quote ingress, pause worker delivery, drain active jobs and stop
+   API writers. Record leases and receipt baselines. Make and verify a
+   coordinated recovery point for the SQLite stores and matching Odoo
+   PostgreSQL database and filestore. Preserve the original live state and
+   retain later writes for reconciliation if rollback is required.
+5. With ingress closed, stage the reviewed vhost policy and load the
+   verified images without rebuilding. Bootstrap configuration from the
+   approved effective JSON and initialize the immutable library from exact
+   profile bytes. Verify options and price parity. Provision the private
+   administrator interactively or verify the existing store. Revoke
+   restored sessions before serving administration.
+6. Start the API, verify health and options, then start the matching
+   frontend and validate HTTPS, the private route families, administrator
+   sessions and a representative quote. Verify both portals and unrelated
+   services. Compare CRM and email receipts, Message-IDs, stored bodies,
+   original bindings and held events before resuming the existing private
+   CRM scope and reopening private ingress. Keep public forms, email,
+   analytics, attribution and marketing disabled.
+7. Roll back or hold on an invalid checkpoint, resource or lock pressure,
+   price/profile mismatch, insecure proxy/session behavior, unhealthy
+   services, changed receipts or unexplained leases. Use the approved
+   previous frontend/API/worker with the rehearsed legacy JSON inputs
+   and compatible commercial schema. Reconcile uncertain deliveries by
+   lookup before resuming. Protect any post-checkpoint records and avoid
+   replay. Require approval before restoring any production data.
 
 | Stage | Approval and service order |
 | --- | --- |

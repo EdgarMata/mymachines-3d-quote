@@ -1,5 +1,6 @@
 """Opt-in local/CI Docker checks. Creates synthetic files only; no publication."""
 
+import argparse
 import io
 import json
 from pathlib import Path
@@ -64,7 +65,7 @@ def wait_proxy(backend):
         time.sleep(0.2)
 
 
-def main(*, context_only=False):
+def main(*, context_only=False, isolated_gateway=False):
     token = uuid.uuid4().hex[:12]
     prefix = "mm007-" + token
     names = [prefix + suffix for suffix in ("-probe", "-backend", "-frontend", "-http", "-check")]
@@ -114,7 +115,7 @@ def main(*, context_only=False):
             }
             missing = sorted(path for path in required if "context/" + path not in members)
             assert not missing, f"Required build inputs missing: {', '.join(missing)}"
-            for directory in ("backend/tests", "frontend/tests", "docs"):
+            for directory in ("backend/tests", "frontend/tests", "docs", ".github", "tools"):
                 assert not any(name.startswith(f"context/{directory}/") for name in members)
             assert "context/README.md" not in members
             for path in canaries:
@@ -164,7 +165,10 @@ def main(*, context_only=False):
                 assert marker not in result.stdout + result.stderr, "Startup leaked synthetic configuration."
             print("PASS: production startup rejects missing, invalid and bundled-demo configuration.", flush=True)
 
-            docker("network", "create", "--internal", network, capture_output=True)
+            network_options = []
+            if isolated_gateway:
+                network_options = ["--ipv6=false", "--opt", "com.docker.network.bridge.gateway_mode_ipv4=isolated"]
+            docker("network", "create", "--internal", *network_options, network, capture_output=True)
             backend_image = docker("image", "inspect", "--format", "{{.Id}}", BACKEND,
                                    capture_output=True, text=True).stdout.strip()
 
@@ -234,4 +238,7 @@ def main(*, context_only=False):
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--isolated-gateway", action="store_true",
+                        help="Remove the bridge gateway from the disposable Docker network.")
+    main(isolated_gateway=parser.parse_args().isolated_gateway)

@@ -29,6 +29,82 @@
   artifact dispositions remain operator evidence. Existing artifacts,
   Docker resources and host settings were preserved. Any cleanup, transfer
   or VHDX maintenance requires separate approval.
+- MM-011G.2C remains the next functional deployment qualification. Its
+  off-host strategy and separate execution approval remain in effect.
+
+## MM-011G.2C — off-host ARM64 qualification proposal
+
+- Prepared a manual ARM64 runner survey, focused candidate rehearsal and
+  package-inventory scan. The proposal keeps one image set throughout the
+  candidate job and shares checksummed SPDX inventories and metadata with
+  the scan job. Exact restricted binary retention needs a separate approved
+  path.
+- Proposed a digest-pinned Nginx 1.30.8 frontend base. Both native base
+  manifests and their installed Alpine package metadata were checked.
+  Separate NPM maintenance remains required. Exact deployment scans,
+  licensing, complete native recovery and production acceptance remain open.
+- Local workflow lint, shell and Python syntax, and the four Compose
+  renders passed. Five focused worker tests passed on a persistent AMD64
+  bind. The context check excluded 28 private canaries. The full local
+  frontend build timed out in the Node build stage. An AMD64 runtime
+  fixture using the previously built static bundles verified Nginx
+  1.30.8 startup and passed 19 proxy regressions.
+- The new 50 MiB harness passed on a Docker-managed ext4 volume with
+  real OrcaSlicer, byte-for-byte retention, atomic capacity rejection
+  and the held synthetic email at zero attempts. The earlier WSL bind
+  attempt produced a durable request without a JSON response. A direct
+  volume mount completed the same assertions with the existing limits.
+- Current production remains at the approved private baseline. The new
+  workflow is a local proposal pending review, version control and explicit
+  dispatch authorization.
+  [Workflow, artifact and acceptance plan](MM011G_DEPLOYMENT_QUALIFICATION.md#mm-011g2c-off-host-arm64-qualification)
+
+## MM-011G.2B — isolated AMD64 qualification
+
+- The inventory and completed credential rotation were published as a
+  documentation-only update in commit `f57a81b`.
+  [CI run 47531924220](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47531924220)
+- Built the frontend, API and worker on AMD64 and used writable ext4-backed
+  storage. Production and external delivery services stayed outside the test
+  networks. Verified real OrcaSlicer configuration and profile activation,
+  exact-byte rollback, workspace recovery and persistent SQLite contention.
+- The isolated HTTPS candidate passed private ingress, trusted forwarding,
+  session cookies, Origin and CSRF, login rate and body limits, and production
+  feature gates. The synthetic TLS setup models the required proxy behavior.
+  The actual deployed NPM configuration needs separate qualification.
+- The 50 MiB synthetic manufacturing upload stored the exact payload. A
+  separate constrained database run returned the expected capacity rejection
+  on the second insert and preserved the first request. The high-cost 49-part
+  real slice hit the existing deadline. Native ARM64 resource and artifact
+  qualification remain open.
+- The disposable Odoo worker recovered a committed delivery after a lost
+  response without submitting it again. The focused run passed with its
+  original timeouts and assertions after an initial run failed. The isolated
+  SQLite restore also verified the administration, configuration, analytics
+  and commercial schemas, exact profile data and the retained 50 MiB STL.
+- Restored the matching synthetic Odoo PostgreSQL database and filestore.
+  The restored worker found the committed receipt for an ambiguous lease by
+  lookup alone and held a changed destination for review. A receipt created
+  after the checkpoint stayed in the original environment. Revoked restored
+  administration sessions. The previous application revision produced the
+  same real quote in legacy JSON mode, and its worker opened a copy of the
+  restored commercial schema 3.
+
+## MM-011G.2B — native ARM64 qualification stopped on shared storage
+
+- The I/O safeguard stopped an isolated native build during backend
+  dependency installation. The laboratory storage shared a physical pool
+  with production. Health probes stayed within the approved baseline.
+  Operational measurements and recovery evidence are held in the
+  restricted operator record.
+- All three jobs passed in CI run `47531924220`. Its ARM64 frontend and
+  backend inventories are available. No deployable candidate image set
+  was retained there or produced on the qualification host.
+- Native runtime measurements, exact NPM trust, coordinated recovery
+  and exact-artifact security and license review remain open. Resume on
+  a separate native ARM64 host with writable ext4 and independent storage.
+  MM-011G.3 remains blocked.
+  [Qualification results and maintenance proposal](MM011G_DEPLOYMENT_QUALIFICATION.md#qualification-results)
 
 ## Operational maintenance — Odoo worker API key rotation
 
