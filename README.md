@@ -83,6 +83,20 @@ Install Git, Docker and Docker Compose on an AMD64 (x86-64) or ARM64 machine.
 CI builds and tests natively on both architectures. The backend image verifies
 the matching pinned OrcaSlicer artifact during the build.
 
+Use native Linux with Docker Engine and Compose v2, or Windows with WSL 2
+and Docker Desktop WSL integration enabled for the development distribution.
+In WSL, clone into the Linux filesystem and run Git and Compose there. VS
+Code is optional. For a Windows installation, open the repository through
+its WSL extension so the editor uses the Linux tools and paths.
+
+The Compose build supplies Python 3.13, Node.js 24 and OrcaSlicer 2.4.2.
+The [backend Dockerfile](backend/Dockerfile) selects the official AppImage
+for the target architecture and verifies its SHA-256 before extraction.
+Use Python 3.13 and Node.js 24 for direct development outside those images.
+Run `python3 -B scripts/resource_preflight.py` from the checkout to survey
+resources, then budget the build using the
+[development resource guide](docs/DEVELOPMENT_RESOURCES.md).
+
 On a trusted local development machine, clone and start the default Compose stack.
 
 ```sh
@@ -97,7 +111,9 @@ docker compose up -d --build
 | Backend API documentation | [http://localhost:8000/docs](http://localhost:8000/docs) |
 
 Run `docker compose down` when you finish. The default stack leaves
-administration disabled. For a private local administration preview, follow
+administration disabled and starts with the versioned demo configuration.
+A fresh default checkout requires no private environment file. For a
+private local administration preview, follow
 the operator provisioning guide. Managed configuration and its profile
 library have separate bootstrap and initialization steps. [Administration](docs/ADMINISTRATION.md#operator-provisioning) · [Configuration bootstrap](docs/CONFIGURATION_MANAGEMENT.md#operator-bootstrap) · [Profile initialization](docs/PRINT_PROFILE_MANAGEMENT.md#initialization-activation-and-recovery)
 
@@ -136,7 +152,7 @@ allow for journals, temporary files and backups.
 | `config/` and `profiles/` | Printing catalogue, demonstration prices and baseline slicer profiles |
 | `odoo_addons/my_3d_quote/` | Odoo 18 Community CRM and transactional email addon |
 | `docker-compose.yml`, `docker-compose.prod.yml` and `docker-compose.delivery.yml` | Development stack, production configuration and optional delivery overlay |
-| `.github/workflows/` | Multi-architecture CI and manually triggered image publication |
+| `.github/workflows/` | Multi-architecture CI, manual ARM64 qualification and separately approved image publication |
 | `docs/` and `third_party/` | Project documentation and bundled third-party licensing and source information |
 
 ## Status and roadmap
@@ -146,6 +162,8 @@ MM-011A through MM-011F administration milestones are complete at development
 level and have passed local and CI validation. Production remains on the
 previously approved private deployment. The consolidated administration
 deployment and public release still require qualification and approval.
+Build and qualify deployment candidates on independent native ARM64
+infrastructure. [Private deployment qualification](docs/MM011G_DEPLOYMENT_QUALIFICATION.md#mm-011g2c-off-host-arm64-qualification)
 
 | Milestone | Status or scope |
 | --- | --- |

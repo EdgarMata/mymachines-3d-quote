@@ -14,7 +14,7 @@ RUN npm run build
 
 
 # Production stage
-FROM nginx:1.28-alpine
+FROM nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 
 LABEL org.opencontainers.image.title="My-Instant 3D Quote Frontend" \
     org.opencontainers.image.description="MyMachines 3D printing quotation frontend" \

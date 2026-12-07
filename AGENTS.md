@@ -9,6 +9,7 @@ Build a robust, maintainable, open-source FDM instant quotation service for MyMa
 - You may edit local files and run local development/test commands within the granted permissions. Ask before committing, pushing, publishing packages, changing remote infrastructure, using SSH, deleting user data, or running destructive commands. Never force-push or expose credentials.
 - Keep the public repository free of customer models, credentials, real commercial cost data, private operational details and generated output. Do not read or transmit secrets unnecessarily. Use synthetic test geometry.
 - Local development and remote deployment are distinct. Do not mistake a local terminal for a VPS session. Never modify unrelated infrastructure or production services.
+- Build and qualify deployment artifacts away from production. Use the same immutable artifacts for the approved import and deployment.
 - Do not introduce new dependencies or architectural changes without explaining their need. Preserve the AGPL-3.0 license and applicable third-party notices.
 
 ## Engineering constraints

@@ -28,9 +28,13 @@ Production remains on the previously approved private rollout. The quotation
 engine and optional commercial features are implemented. MM-011A through
 MM-011F are complete at development level. The MM-011G.1 preflight plan is
 committed and MM-011G.2A read-only inventory is complete. MM-011G.2B isolated
-qualification is authorized. Consolidated private deployment, MM-008B soak
-and remaining boundary tests are also pending. Public launch requires
-separate approval. [Current baseline and validation](PROJECT_STATUS.md#current-baseline)
+qualification has AMD64 evidence. The native ARM64 build was stopped by
+the shared host's I/O guard. MM-011G.2C prepares a manual hosted ARM64
+rehearsal and a dedicated off-host path for retaining the exact images.
+Native qualification, proxy and dependency decisions, and the production
+import gate remain open before MM-011G.3. MM-008B soak and public release
+gates remain pending.
+[Current baseline and validation](PROJECT_STATUS.md#current-baseline)
 
 - **MM-010A — Commercial Integration Architecture:** approved direct FastAPI-to-Odoo
   delivery, SQLite, a future dedicated worker and small `my_3d_quote` Odoo module.

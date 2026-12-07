@@ -64,6 +64,18 @@ the consolidated private administration rollout, including read-only inventory,
 trusted HTTPS, state preservation and isolated recovery evidence. Each
 operational stage requires its own approval.
 
+For MM-011G, build candidates off the production host. Use the manual hosted
+ARM64 workflow for the runner survey and focused rehearsal after approval.
+Use a dedicated ARM64 host with writable ext4 and independent storage for the
+full rehearsal and restricted binary retention unless a private transfer
+path is approved. The public workflow retains inventories and test evidence.
+Production uses exact prebuilt images through an approved local Compose
+override with `pull_policy: never`. Qualify the transfer and image import
+against the production I/O safeguard before scheduling the cutover.
+[Off-host strategy](MM011G_DEPLOYMENT_QUALIFICATION.md#mm-011g2c-off-host-arm64-qualification) ·
+[Import safeguards](MM011G_DEPLOYMENT_QUALIFICATION.md#bounded-production-transfer-and-import) ·
+[Proposed private ingress](MM011G_DEPLOYMENT_QUALIFICATION.md#proposed-quotation-ingress-changes)
+
 For the prepared MM-008B sequence, use the
 [private ARM64 runbook](MM008B_PRIVATE_VALIDATION.md): installed-version capture,
 shared-service baseline, preserved images/configuration, native local builds,
