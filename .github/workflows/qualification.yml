@@ -28,8 +28,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Record actual runner capacity and architecture
-        run: tools/qualification/native-arm64.sh preflight
+      - name: Record actual runner capacity, capabilities and storage pools
+        run: tools/qualification/preflight-arm64.sh
 
   candidate:
     if: github.ref == 'refs/heads/main' && inputs.scope == 'candidate'
@@ -51,11 +51,15 @@ jobs:
             ${{ runner.temp }}/mm011g-evidence/*.image.txt
             ${{ runner.temp }}/mm011g-evidence/*.bases.txt
             ${{ runner.temp }}/mm011g-evidence/*.digests.json
+            ${{ runner.temp }}/mm011g-evidence/backend.orcaslicer.json
+            ${{ runner.temp }}/mm011g-evidence/frontend.packages.txt
+            ${{ runner.temp }}/mm011g-evidence/max-stl.memory.txt
             ${{ runner.temp }}/mm011g-evidence/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
 
   scan:
+    if: github.ref == 'refs/heads/main' && inputs.scope == 'candidate'
     needs: candidate
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
@@ -67,14 +71,15 @@ jobs:
         with:
           name: arm64-qualification-inventories-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/mm011g-evidence
-      - name: Scan the retained inventories using one dated database
+      - name: Scan retained inventories and write aggregate summary only
         run: tools/qualification/scan-inventories.sh
-      - name: Retain the package scan results
+      - name: Retain aggregate scan summary and database metadata (no detailed findings)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: arm64-qualification-scan-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/mm011g-scan/database.json
-            ${{ runner.temp }}/mm011g-scan/*.findings.json
+            ${{ runner.temp }}/mm011g-scan/summary.json
+            ${{ runner.temp }}/mm011g-scan/SHA256SUMS
           if-no-files-found: error
           retention-days: 7

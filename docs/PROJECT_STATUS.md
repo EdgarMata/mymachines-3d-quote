@@ -34,11 +34,25 @@
 
 ## MM-011G.2C — off-host ARM64 qualification proposal
 
-- Prepared a manual ARM64 runner survey, focused candidate rehearsal and
-  package-inventory scan. The proposal keeps one image set throughout the
-  candidate job and shares checksummed SPDX inventories and metadata with
-  the scan job. Exact restricted binary retention needs a separate approved
-  path.
+- Prepared a standalone ARM64 preflight workflow (`arm64-preflight.yml` and
+  `tools/qualification/preflight-arm64.sh`) that can be integrated into `main`
+  independently of the proposed Nginx 1.30.8 update and candidate workflow.
+  Preflight checks native ARM64 host/daemon architecture, Docker API/Buildx,
+  `save/load --platform` CLI flags, isolated bridge gateway (explicit isolated
+  probe or `--no-probes`), required tools, non-interactive `sudo`, cgroup v2
+  `memory.peak` and deduplicated physical storage pools across Docker root,
+  `RUNNER_TEMP`, `/tmp` and `GITHUB_WORKSPACE`.
+- Prepared the focused candidate rehearsal and offline inventory scan
+  (`qualification.yml`, `native-arm64.sh`, `max-stl.sh` and
+  `scan-inventories.sh`). The candidate job uses a dedicated Buildx builder
+  removed after loading the three final images, controls `TMPDIR` and per-phase
+  timeouts inside the 90/45-minute job limits, verifies image IDs and retains
+  checksummed SPDX inventories, OrcaSlicer/Nginx/Alpine metadata and
+  service-labelled peak memory. The public scan job retains only `database.json`,
+  an aggregate `summary.json` (with explicit scope limitations) and `SHA256SUMS`,
+  without publishing detailed vulnerability findings publicly. Exact restricted
+  binary retention and private detailed vulnerability triage need separate
+  approved paths.
 - Proposed a digest-pinned Nginx 1.30.8 frontend base. Both native base
   manifests and their installed Alpine package metadata were checked.
   Separate NPM maintenance remains required. Exact deployment scans,

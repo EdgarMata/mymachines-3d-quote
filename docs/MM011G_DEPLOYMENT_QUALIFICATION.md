@@ -582,29 +582,83 @@ existing limits. A full local frontend rebuild hit its command deadline
 during the Node build. Treat the runtime checks and the hosted ARM64 build
 as distinct evidence.
 
-### Manual workflow and artifact identity
+### Manual workflow, preflight separation and artifact identity
 
-The proposed [qualification workflow](../.github/workflows/qualification.yml)
+Preflight and candidate qualification are separated so the runner survey can be
+introduced into `main` without merging unqualified application or Dockerfile
+changes:
+
+1. **Stage 1 — Preflight-only integration into `main` (separate approval required):**
+   Introduce only the standalone [ARM64 preflight workflow](../.github/workflows/arm64-preflight.yml)
+   and [preflight survey script](../tools/qualification/preflight-arm64.sh) (plus
+   any approved status/documentation pointer). Keep the proposed Nginx 1.30.8
+   update in `frontend/Dockerfile` and the candidate workflow outside `main`
+   during Stage 1. Because `arm64-preflight.yml` contains no candidate or scan
+   jobs and uploads no artifacts, enabling preflight cannot trigger candidate
+   execution.
+2. **Stage 2 — Candidate qualification integration (separate approval after preflight review):**
+   Only after the Stage 1 ARM64 preflight evidence confirms sufficient storage,
+   tooling and isolation support, review and integrate the Nginx 1.30.8 update,
+   the [qualification workflow](../.github/workflows/qualification.yml) and the
+   remaining `tools/qualification/` scripts, then authorize dispatch separately.
+
+The standalone [preflight script](../tools/qualification/preflight-arm64.sh)
+checks native ARM64 host and Docker daemon architectures, Docker client/server
+API versions, Buildx availability, `docker image save/load --platform` CLI
+flags, required commands, non-interactive `sudo`, host cgroup v2 `memory.peak`
+availability and physical storage pools (`SOURCE`, `TARGET`, `FSTYPE` and
+available bytes for Docker root, `RUNNER_TEMP`, `/tmp` and `GITHUB_WORKSPACE`,
+deduplicated by block device so shared pools are counted once). Capabilities
+that require an image or container (server-side `--platform` execution,
+container `/sys/fs/cgroup/memory.peak`, SQLite contention) are reported
+explicitly as `UNVERIFIED`. The isolated bridge gateway check
+(`gateway_mode_ipv4=isolated`) creates and immediately removes one uniquely
+named disposable Docker network under an `EXIT`/`INT`/`TERM` cleanup trap and
+logs that temporary mutation explicitly (`--no-probes` skips it and reports
+`UNVERIFIED`).
+
+The full [qualification workflow](../.github/workflows/qualification.yml)
 uses `workflow_dispatch` on `main` with read-only contents permissions.
 It has no pull-request trigger, persistent checkout credential, production
-endpoint or deploy stage. The first job surveys the runner. Candidate mode
-adds a sequential native build of frontend, backend and worker, then runs
-the existing proxy, HTTP and price checks, real slicing and a 50 MiB exact
-retention/rejection check, persistent SQLite contention, lease fencing,
-configuration and profile migration and rollback checks. Those phases use
-the same image set in one job. Its package inventory step records image IDs,
-architecture, source revision, pinned base references, build digests and
-checksums. Build acquisition precedes the isolated tests. Containers use
-no network or a disposable internal bridge without a gateway or published
-ports. Prices, geometry and durable records are synthetic.
+endpoint or deploy stage. Its `runner` job runs `preflight-arm64.sh`. Candidate
+mode (`inputs.scope == 'candidate'`) creates one run-owned `docker-container`
+Buildx builder, sequentially builds frontend, backend and worker (pinning
+floating `python:3.13-slim` and `node:24-alpine` tags in temporary copies
+outside the build context), verifies each loaded image ID against BuildKit
+metadata, removes only that dedicated builder and its cache volume to reclaim
+BuildKit cache without global Docker pruning, and preserves the three final
+candidate images across every test and Syft scan. It re-verifies tag-to-ID
+bindings around the Nginx abuse and commercial checks, records
+`backend.orcaslicer.json`, `frontend.packages.txt` and service-labelled
+`max-stl.memory.txt`, runs persistent SQLite and workspace-recovery tests, and
+bounds every phase inside the 90-minute job budget (78 minutes of internal
+timeouts plus 12 minutes reserved for checkout, manifest, teardown and upload).
+Syft runs with explicit `TMPDIR` inside the run-owned scratch workspace and
+checks `max(2 GiB, 2 × image_size + 512 MiB)` free before scanning each image.
+Containers use `--network none` or a disposable internal bridge without a
+gateway or published ports. Prices, geometry and durable records are synthetic.
+Normal CI, local Compose and `publish.yml` still use the floating
+`python:3.13-slim` and `node:24-alpine` tags in the repository Dockerfiles;
+qualification-only `sed` pinning does not make normal builds reproducible or
+replace private retention of the exact tested images.
 
-The separate scanner job downloads only the same attempt's checksummed
-SPDX and metadata. It validates the source and architecture and records
-the date and schema of one imported Grype database and package match
-details. The public workflow's scope ends with the findings. Coordinate
-full NPM HTTPS, high-cost timeout and concurrent cleanup/worker cases,
-and matching Odoo/SQLite/filestore recovery on a dedicated host or in an
-approved isolated environment with private access to the exact images.
+The separate `scan` job explicitly requires
+`github.ref == 'refs/heads/main' && inputs.scope == 'candidate'` and
+`needs: candidate`. It downloads only the same attempt's checksummed evidence,
+verifies every expected file and `SHA256SUMS` entry, checks image IDs,
+architecture and `GITHUB_SHA`, and runs Grype with an owned `TMPDIR`, 8 GiB
+initial check and 31 minutes of internal timeouts inside the 45-minute job
+budget (14 minutes reserved). To avoid automatically publishing detailed
+vulnerability findings on the public repository, the public `scan` job uploads
+only `database.json`, an aggregate `summary.json` (counts by severity/fix state,
+commit/image metadata and explicit inventory limitations) and `SHA256SUMS`.
+Detailed per-package `*.findings.json` files are discarded on the public runner
+and are written only when an operator explicitly passes
+`--write-detailed-findings <private_dir>` in an approved private environment.
+Coordinate full NPM HTTPS, high-cost timeout and concurrent cleanup/worker
+cases, detailed vulnerability triage, license review and matching
+Odoo/SQLite/filestore recovery on a dedicated host or in an approved isolated
+environment with private access to the exact images.
 Run the relevant checks on the final retained image set. Reuse the
 architecture-independent AMD64 evidence for procedure design and comparison.
 The existing publication workflow builds frontend and backend images for
@@ -666,13 +720,16 @@ uses the public repository for inventories and review data only.
 | Exact binaries, security and licenses | Partial inventories and targeted matches | Retain and verify final archives. Resolve materially exposed findings and review the native libraries, build inputs, notices and corresponding-source availability. |
 | Actual production acceptance | Existing private rollout healthy at inventory time | Separate approval and measured import, disk and runtime checks, HTTPS, production pricing and profile parity, receipt and held-event preservation, and rollback criteria. |
 
-Approval is required to commit and push this proposal to `main` and dispatch
-the reviewed revision. Approve the `preflight` survey and separately approve
-the `candidate` scope if resources allow, including its synthetic build,
-tests, current database download and public inventory/scan retention. Keep
-the existing CI and publication workflows intact. Binary retention channel,
-any paid infrastructure, NPM maintenance and production operations require
-their own decisions.
+Approval is required before integrating Stage 1 (`arm64-preflight.yml` and
+`preflight-arm64.sh`) into `main` and dispatching the ARM64 preflight survey.
+Stage 2 (integrating `frontend/Dockerfile`, `qualification.yml` and candidate
+scripts) and dispatching `candidate` require separate approval after reviewing
+the preflight results, including acceptance of synthetic builds, tests, database
+download and 7-day public retention of SPDX inventories and aggregate scan
+summaries (without detailed vulnerability findings). Keep the existing CI and
+publication workflows intact. Binary retention channel, detailed private
+vulnerability triage, any paid infrastructure, NPM maintenance and production
+operations require their own decisions.
 
 ### Bounded production transfer and import
 
