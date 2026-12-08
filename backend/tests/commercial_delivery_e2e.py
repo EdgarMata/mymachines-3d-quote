@@ -111,14 +111,20 @@ def run():
             assert status == "delivered" and persisted == payload
             assert connection.execute("SELECT status,attempts FROM delivery_events WHERE id=?",
                                       (mail,)).fetchone() == ("awaiting_integration", 0)
-            _, email_event, another_mail = add_request(connection, "email_estimate", estimate_reference="f" * 32)
+            _, email_event, another_mail = add_request(
+                connection, "email_estimate", estimate_reference="f" * 32,
+                contents=stl.ljust(MAX_STL_BYTES, b" "),
+            )
         original = json.loads(encoded)
         assert original["request_reference"] == manufacture and original["status"] == "already_processed"
         assert rpc.send(json.loads(payload)) == original
         assert restarted.step()
         with store.connect() as connection:
-            late = json.loads(connection.execute("SELECT receipt FROM delivery_events WHERE id=?",
-                                                 (email_event,)).fetchone()[0])
+            status, code, late_receipt = connection.execute(
+                "SELECT status,failure_code,receipt FROM delivery_events WHERE id=?", (email_event,),
+            ).fetchone()
+            assert status == "delivered", (status, code)
+            late = json.loads(late_receipt)
             assert connection.execute("SELECT attempts FROM delivery_events WHERE id=?", (another_mail,)).fetchone() == (0,)
         assert late["crm_id"] == original["crm_id"] and late["crm_type"] == "opportunity"
     with tempfile.TemporaryDirectory() as directory:
