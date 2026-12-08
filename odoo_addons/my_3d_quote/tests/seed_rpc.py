@@ -60,12 +60,19 @@ env["base.automation"].create({
         "model_id": crm_model.id,
         "state": "code",
         "code": f"""
+expected_raw = {stl!r}.ljust({size}, b" ")
 for lead in records:
     attachment = env['ir.attachment'].search([
         ('res_model', '=', 'crm.lead'), ('res_id', '=', lead.id), ('name', '=', 'complete-50-mib.stl'),
     ])
-    if len(attachment) != 1 or attachment.file_size != {size} or attachment.checksum != {stl_checksum!r}:
+    if (len(attachment) != 1 or attachment.name != 'complete-50-mib.stl'
+            or attachment.file_size != {size} or attachment.checksum != {stl_checksum!r}
+            or attachment.raw != expected_raw):
         raise UserError('Expected the complete, verified 50 MiB STL at CRM automation time.')
+    env['ir.config_parameter'].sudo().set_param(
+        'my_3d_quote.test_50mib_verified',
+        f'{{lead.id}}:{{attachment.name}}:{{attachment.file_size}}:{{attachment.checksum}}',
+    )
     attachment.unlink()
 """,
     })],
@@ -85,4 +92,5 @@ key = env["res.users.apikeys"].with_user(user).sudo()._generate(
 with os.fdopen(os.open("/tmp/mm010c1-rpc.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as config:
     json.dump({"login": user.login, "uid": user.id, "key": key, "installation": installation.external_reference,
                "email_policy": installation.email_policy_reference}, config)
+env.registry.signal_changes()
 env.cr.commit()
