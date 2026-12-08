@@ -841,21 +841,42 @@ independent patch evidence for the TLS and management paths.
 
 ### MM-011G.2C security decisions
 
-The proposed frontend change uses the official `nginx:1.30.8-alpine`
-index `sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3`.
-The registry manifest and APK database were verified for ARM64 and AMD64.
-Both contain Nginx `1.30.8-r1` on Alpine `3.24.4-r0`. Alpine's 3.24
-security database lists fixes for `CVE-2026-42533` at Nginx `1.30.4-r0`,
-the November HTTP/TLS set including `CVE-2026-118899` at `1.30.7-r0`,
-and `CVE-2026-132779` at `1.30.8-r0`. The patch changes only the
-frontend runtime base. The verified base still carries `libssl3` and
-`libcrypto3` at `3.5.9-r1`, while Alpine records later OpenSSL fixes at
-`3.5.9-r2` and `3.5.10-r0`. OpenSSL rates the 3.5.10 release fixes Low
-or below. Several concern QUIC, TLS, or certificate-processing paths.
-The configured inner proxy listens on HTTP and forwards to HTTP. Verify
-the effective module configuration and prefer a current supported digest
-or a separately reviewed pair of fixed Alpine packages if required.
-The outer TLS edge has its own patch assessment.
+Following private Grype `0.122.1` (DB `v6.1.10`) triage of run `47926410294`,
+all three repository Dockerfiles pin their verified multi-architecture base
+index digests directly in Git so normal CI, local builds, publication and
+qualification stay consistent:
+
+- **Frontend:** `node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54`
+  (build stage, forwarding `VITE_SOURCE_REVISION`) and
+  `nginx:1.30.8-alpine-slim@sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900`
+  (runtime stage, 21 APKs instead of 71, removing unused `nginx-module-xslt`,
+  `libxml2`, `libxslt`, `njs`, `acme`, `geoip`, `image-filter` and `curl` while
+  keeping `/docker-entrypoint.d/*` and all required core modules), plus a
+  targeted `apk upgrade --no-cache` for `zlib` (`1.4-r0`), `libssl3` /
+  `libcrypto3` (`3.5.10-r0`) and `busybox` / `busybox-binsh` / `ssl_client`
+  (`1.37.0-r32`) verified in Alpine 3.24 `APKINDEX` for both `aarch64` and
+  `x86_64` while keeping `nginx 1.30.8-r1` intact.
+- **Backend and worker:** `python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`
+  with a targeted Debian `trixie-security` OpenSSL upgrade (`libssl3t64`,
+  `openssl`, `openssl-provider-legacy` to `3.5.10-1~deb13u1`, verified for both
+  `arm64` and `amd64`).
+- **OrcaSlicer 2.4.2 embedded native libraries (`/opt/orca/lib/orca-runtime/`):**
+  `libexpat.so.1.9.1` (Expat `2.6.1`), `liblzma.so.5.4.5` (XZ `5.4.5`),
+  `libmspack.so.0.1.0` (`libmspack 0.11`, LGPL-2.1) and `libz.so.1.3` (`zlib 1.3`)
+  originate from the upstream Ubuntu 24.04 AppImage build. Exact Canonical USN
+  backport levels inside the stripped `.so` files cannot be confirmed from
+  filenames alone and single-trace observation cannot prove universal
+  non-reachability. Exposure to untrusted STL uploads is bounded because
+  `/estimate` validates size, facets and finite geometry and re-exports a clean
+  binary STL before invoking OrcaSlicer CLI under a 60-second process-group
+  deadline, single-slot admission, non-root `10001:10001`, memory/PID limits
+  and no external egress (with legacy `/slice` disabled in production). The
+  embedded libraries are not modified; risk acceptance for private MVP launch
+  remains subject to maintainer sign-off and upstream OrcaSlicer tracking.
+- **Requalification boundary:** Runtime remediation is not considered verified
+  until the updated Dockerfiles are rebuilt, functionally tested and rescanned
+  natively on ARM64; rebuilding from the same commit does not guarantee
+  identical image digests.
 [Official image definition](https://github.com/docker-library/official-images/blob/master/library/nginx) ·
 [Alpine 3.24 security database](https://secdb.alpinelinux.org/v3.24/main.json) ·
 [NGINX advisories](https://nginx.org/en/security_advisories.html) ·

@@ -67,6 +67,8 @@ jobs:
           context: .
           file: frontend/Dockerfile
           platforms: linux/amd64,linux/arm64
+          build-args: |
+            VITE_SOURCE_REVISION=${{ github.sha }}
           push: true
           tags: |
             ghcr.io/edgarmata/mymachines-3d-quote-frontend:latest

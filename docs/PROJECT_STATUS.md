@@ -1,4 +1,4 @@
-# Project status — 2026-12-07
+# Project status — 2026-12-08
 
 ## Current baseline
 
@@ -68,16 +68,21 @@
   and the held synthetic email at zero attempts. The earlier WSL bind
   attempt produced a durable request without a JSON response. A direct
   volume mount completed the same assertions with the existing limits.
-- The standalone ARM64 preflight passed in
-  [Preflight run 47924140932](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47924140932)
-  on commit `c119f30` (native `aarch64`, 4 vCPU, 14.48 GiB available RAM, Docker
-  28.0.4 / API 1.48, Buildx 0.39.1, isolated bridge gateway confirmed and one
-  shared `ext4` `/dev/sda1` pool with 105.82 GiB free), and normal CI passed all
-  three jobs in
-  [CI run 47923868474](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47923868474).
-  Current production remains at the approved private baseline. Candidate
-  qualification requires explicit dispatch authorization and does not authorize
-  deployment.
+- Hosted ARM64 candidate qualification passed in
+  [Qualification run 47926410294](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47926410294)
+  on commit `2a331b5` after normal CI passed in
+  [CI run 47925549126](https://github.com/EdgarMata/mymachines-3d-quote/actions/runs/47925549126).
+  Private Grype `0.122.1` (DB `v6.1.10`) triage and qualification artifacts
+  were preserved outside Git. Targeted remediation on the remediation branch
+  switches `frontend/Dockerfile` to digest-pinned `nginx:1.30.8-alpine-slim`
+  with targeted Alpine 3.24 upgrades (`zlib`, `libssl3`, `libcrypto3`,
+  `busybox`), pins `python:3.13-slim` with targeted Debian `trixie-security`
+  OpenSSL upgrades (`3.5.10-1~deb13u1`) in `backend` and `worker`, adds an
+  unobtrusive AGPL-3.0 source/license footer pinned via `VITE_SOURCE_REVISION`
+  to both public and admin interfaces, and completes `THIRD_PARTY_NOTICES.md`
+  (including verified MIT license for `webgl-constants 1.1.1`). Runtime
+  verification, final security acceptance, NPM/TLS maintenance, private ARM64
+  image retention and production deployment remain pending.
   [Workflow, artifact and acceptance plan](MM011G_DEPLOYMENT_QUALIFICATION.md#mm-011g2c-off-host-arm64-qualification)
 
 ## MM-011G.2B — isolated AMD64 qualification

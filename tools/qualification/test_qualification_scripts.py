@@ -248,7 +248,9 @@ class CandidateAndScanScriptTests(unittest.TestCase):
             }) + "\n")
             (ev / f"{part}.spdx.json").write_text('{"spdxVersion":"SPDX-2.3"}\n')
         (ev / "backend.orcaslicer.json").write_text('{"architecture": "arm64", "version": "2.4.2"}\n')
-        (ev / "frontend.packages.txt").write_text("nginx version: nginx/1.30.8\nnginx 1.30.8-r1\n")
+        (ev / "backend.packages.txt").write_text("libssl3t64 3.5.10-1~deb13u1\nopenssl 3.5.10-1~deb13u1\n")
+        (ev / "frontend.packages.txt").write_text("nginx version: nginx/1.30.8\nnginx 1.30.8-r1\nzlib 1.4-r0\nlibssl3 3.5.10-r0\n")
+        (ev / "worker.packages.txt").write_text("libssl3t64 3.5.10-1~deb13u1\nopenssl 3.5.10-1~deb13u1\n")
         (ev / "max-stl.memory.txt").write_text("api cgroup_memory_peak_bytes=12345\nproxy cgroup_memory_peak_bytes=6789\n")
         files = sorted(p.name for p in ev.iterdir())
         lines = []
@@ -388,7 +390,7 @@ class WorkflowStructureTests(unittest.TestCase):
         self.assertEqual(text.count("if: github.ref == 'refs/heads/main' && inputs.scope == 'candidate'"), 2)
         self.assertIn("tools/qualification/preflight-arm64.sh", text)
         self.assertIn("backend.orcaslicer.json", text)
-        self.assertIn("frontend.packages.txt", text)
+        self.assertIn("*.packages.txt", text)
         self.assertIn("max-stl.memory.txt", text)
         self.assertIn("mm011g-scan/summary.json", text)
         self.assertIn("mm011g-scan/SHA256SUMS", text)
@@ -401,6 +403,40 @@ class WorkflowStructureTests(unittest.TestCase):
         for name in ("preflight-arm64.sh", "native-arm64.sh", "max-stl.sh", "scan-inventories.sh"):
             mode = (TOOLS / name).stat().st_mode
             self.assertTrue(bool(mode & stat.S_IXUSR), name)
+
+    def test_dockerfiles_pin_bases_and_apply_targeted_security_remediation(self):
+        for rel in ("frontend/Dockerfile", "backend/Dockerfile", "backend/worker.Dockerfile"):
+            text = (ROOT / rel).read_text()
+            from_lines = [line.strip() for line in text.splitlines() if line.strip().startswith("FROM ")]
+            self.assertTrue(from_lines, rel)
+            for line in from_lines:
+                image = line.split()[1]
+                self.assertRegex(image, r"@sha256:[0-9a-f]{64}$", f"{rel}: {line}")
+        fe = (ROOT / "frontend/Dockerfile").read_text()
+        self.assertIn("nginx:1.30.8-alpine-slim@sha256:e9eaa7298465eab06d618c51556fdcf3fb5061f9ff40bd28ee898fbd7ee7f900", fe)
+        self.assertIn("apk upgrade --no-cache", fe)
+        self.assertIn("zlib", fe)
+        self.assertIn("libssl3", fe)
+        self.assertIn("VITE_SOURCE_REVISION", fe)
+        for rel in ("backend/Dockerfile", "backend/worker.Dockerfile"):
+            txt = (ROOT / rel).read_text()
+            self.assertIn("python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7", txt)
+            self.assertIn("libssl3t64", txt)
+            self.assertIn("openssl", txt)
+            self.assertIn("openssl-provider-legacy", txt)
+
+    def test_agpl_license_footer_and_third_party_notices(self):
+        for rel in ("frontend/src/App.tsx", "frontend/src/admin/Admin.tsx"):
+            self.assertIn("<LicenseFooter />", (ROOT / rel).read_text(), rel)
+        footer = (ROOT / "frontend/src/components/LicenseFooter.tsx").read_text()
+        self.assertIn("MyMachines 3D Quote — Open-source software licensed under AGPL-3.0.", footer)
+        self.assertIn("resolveSourceInfo", footer)
+        source_info = (ROOT / "frontend/src/sourceInfo.ts").read_text()
+        self.assertIn("/tree/${normalized}", source_info)
+        self.assertIn("/THIRD_PARTY_LICENSES.md", source_info)
+        notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text()
+        for expected in ("AGPL-3.0", "webgl-constants", "Tim van Scherpenzeel", "libmspack", "LGPL-2.1", "Expat", "liblzma", "THIRD_PARTY_LICENSES.md"):
+            self.assertIn(expected, notices)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import AppearanceSelector from "../components/AppearanceSelector";
+import LicenseFooter from "../components/LicenseFooter";
 import ConfigurationHistory from "./ConfigurationHistory";
 import ConfigurationSettings, { type SettingsSection } from "./ConfigurationSettings";
 import type { ConfigurationRevision } from "./configuration";
@@ -248,6 +249,7 @@ export default function Admin() {
           </section>
         </main>
       )}
+      <LicenseFooter />
     </div>
   );
 }

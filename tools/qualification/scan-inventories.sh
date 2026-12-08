@@ -112,10 +112,10 @@ mkdir -m 0700 "$results"
 
 current_phase="verify-inventory-manifest"
 expected_files=(
-    backend.bases.txt backend.digests.json backend.image.txt backend.orcaslicer.json backend.spdx.json
+    backend.bases.txt backend.digests.json backend.image.txt backend.orcaslicer.json backend.packages.txt backend.spdx.json
     frontend.bases.txt frontend.digests.json frontend.image.txt frontend.packages.txt frontend.spdx.json
     max-stl.memory.txt
-    worker.bases.txt worker.digests.json worker.image.txt worker.spdx.json
+    worker.bases.txt worker.digests.json worker.image.txt worker.packages.txt worker.spdx.json
 )
 test -f "$inventory/SHA256SUMS"
 manifest_count=$(wc -l < "$inventory/SHA256SUMS" | tr -d '[:space:]')

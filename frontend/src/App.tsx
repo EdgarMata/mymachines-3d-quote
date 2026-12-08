@@ -6,6 +6,7 @@ import { responseError } from "./apiErrors";
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import AppearanceSelector from "./components/AppearanceSelector";
+import LicenseFooter from "./components/LicenseFooter";
 import ModelViewer from "./components/ModelViewer";
 
 type MaterialOption = {
@@ -710,6 +711,7 @@ function App() {
           </section>
         )}
       </main>
+      <LicenseFooter />
     </div>
   );
 }

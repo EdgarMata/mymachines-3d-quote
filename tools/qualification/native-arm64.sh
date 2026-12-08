@@ -111,10 +111,8 @@ verify_candidate_tags() {
     test "$(docker image inspect -f '{{.Id}}' mymachines-3d-quote-frontend:latest)" = "$frontend"
 }
 
-# These public registry index digests pin floating base tags in temporary copies
-# outside the build context; repository Dockerfiles remain the normal CI/local source.
-python_base='python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7'
-node_base='node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54'
+# All three repository Dockerfiles pin their base images by verified SHA-256 digest
+# directly in Git, keeping normal CI, local builds, publication and qualification aligned.
 
 current_phase="preflight"
 timeout 2m "$script_dir/preflight-arm64.sh"
@@ -162,10 +160,10 @@ current_phase="create-qualification-builder"
 timeout 2m docker buildx create --name "$builder" --driver docker-container --bootstrap >/dev/null
 
 # Sequential builds on this disposable VM using the dedicated qualification builder.
-# Repository Dockerfiles remain the source of truth; floating bases are pinned in
-# copies outside the build context.
+# Build directly from the digest-pinned repository Dockerfiles.
 for part in backend frontend worker; do
     current_phase="build-$part"
+    extra_build_args=()
     case "$part" in
       backend)
           file=backend/Dockerfile
@@ -178,6 +176,7 @@ for part in backend frontend worker; do
           tag=mymachines-3d-quote-frontend:latest
           build_timeout=10m
           min_space=$((3 * 1024**3))
+          extra_build_args+=(--build-arg "VITE_SOURCE_REVISION=$GITHUB_SHA")
           ;;
       worker)
           file=backend/worker.Dockerfile
@@ -186,14 +185,11 @@ for part in backend frontend worker; do
           min_space=$((3 * 1024**3))
           ;;
     esac
-    pinned="$scratch/$part.Dockerfile"
-    sed -e "s|^FROM python:3.13-slim$|FROM $python_base|" \
-        -e "s|^FROM node:24-alpine AS build$|FROM $node_base AS build|" "$file" > "$pinned"
-    awk '/^FROM / && $2 !~ /@sha256:[0-9a-f]{64}$/ { exit 1 }' "$pinned"
+    awk '/^FROM / && $2 !~ /@sha256:[0-9a-f]{64}$/ { exit 1 }' "$file"
     require_space "$min_space" "before-build-$part"
     timeout "$build_timeout" docker buildx build --builder "$builder" --platform linux/arm64 --load --provenance=false \
         --label "org.opencontainers.image.revision=$GITHUB_SHA" --iidfile "$scratch/$part.iid" \
-        --metadata-file "$scratch/$part.build.json" --tag "$tag" -f "$pinned" .
+        --metadata-file "$scratch/$part.build.json" --tag "$tag" "${extra_build_args[@]}" -f "$file" .
     iid=$(tr -d '[:space:]' < "$scratch/$part.iid")
     image=$(docker image inspect -f '{{.Id}}' "$tag")
     config_digest=$(jq -r '."containerimage.config.digest" // empty' "$scratch/$part.build.json")
@@ -208,7 +204,7 @@ for part in backend frontend worker; do
     printf '%s\n' "$image" > "$scratch/$part.image-id"
     docker image inspect -f '{{.Id}} {{.Os}}/{{.Architecture}} {{.Size}} {{index .Config.Labels "org.opencontainers.image.revision"}}' \
         "$image" > "$evidence/$part.image.txt"
-    awk '/^FROM / { print $2 }' "$pinned" > "$evidence/$part.bases.txt"
+    awk '/^FROM / { print $2 }' "$file" > "$evidence/$part.bases.txt"
     jq --arg image "$image" --arg iid "$iid" --arg rev "$GITHUB_SHA" \
       '{image_id: $image, buildkit_id: $iid, platform: "linux/arm64", revision: $rev,
         config_digest: ."containerimage.config.digest", manifest_digest: ."containerimage.digest"}' \
@@ -229,20 +225,29 @@ worker=$(cat "$scratch/worker.image-id")
 current_phase="verify-frontend-packages"
 check_fe="${run_token}-check-fe"
 owned_containers+=("$check_fe")
-timeout 1m docker run --rm -i --pull=never --name "$check_fe" --network none "$frontend" sh -e <<'SH' > "$evidence/frontend.packages.txt"
+timeout 1m docker run --rm -i --pull=never --name "$check_fe" --network none -e "EXPECTED_SHA=$GITHUB_SHA" "$frontend" sh -e <<'SH' > "$evidence/frontend.packages.txt"
 nginx_ver=$(nginx -v 2>&1)
 printf '%s\n' "$nginx_ver"
 test "$nginx_ver" = "nginx version: nginx/1.30.8"
 packages=$(awk -F: '
     $1 == "P" { name = $2 }
-    $1 == "V" && (name == "nginx" || name == "alpine-release" || name == "libssl3" || name == "libcrypto3") { print name, $2 }
+    $1 == "V" && (name == "nginx" || name == "alpine-release" || name == "libssl3" || name == "libcrypto3" || name == "zlib" || name == "busybox" || name == "busybox-binsh" || name == "ssl_client") { print name, $2 }
 ' /lib/apk/db/installed)
 printf '%s\n' "$packages"
 printf '%s\n' "$packages" | grep -Fxq 'nginx 1.30.8-r1'
+! grep -Fqx 'P:libxml2' /lib/apk/db/installed
+apk version -t "$(printf '%s\n' "$packages" | awk '$1=="zlib"{print $2}')" "1.4-r0" | grep -Eq '^[=>]$'
+apk version -t "$(printf '%s\n' "$packages" | awk '$1=="libssl3"{print $2}')" "3.5.10-r0" | grep -Eq '^[=>]$'
+apk version -t "$(printf '%s\n' "$packages" | awk '$1=="libcrypto3"{print $2}')" "3.5.10-r0" | grep -Eq '^[=>]$'
+apk version -t "$(printf '%s\n' "$packages" | awk '$1=="busybox"{print $2}')" "1.37.0-r32" | grep -Eq '^[=>]$'
+test -s /usr/share/nginx/html/LICENSE
+test -s /usr/share/nginx/html/THIRD_PARTY_NOTICES.md
+test -s /usr/share/nginx/html/THIRD_PARTY_LICENSES.md
+grep -Fq "$EXPECTED_SHA" /usr/share/nginx/html/assets/*.js
 SH
 cat "$evidence/frontend.packages.txt"
 
-current_phase="verify-backend-orcaslicer"
+current_phase="verify-backend-orcaslicer-and-openssl"
 check_be="${run_token}-check-be"
 owned_containers+=("$check_be")
 timeout 1m docker run --rm --pull=never --name "$check_be" --network none "$backend" python -c '
@@ -253,6 +258,20 @@ assert data == {"version": "2.4.2", "architecture": "arm64"}, data
 print(json.dumps(data, sort_keys=True))
 ' > "$evidence/backend.orcaslicer.json"
 cat "$evidence/backend.orcaslicer.json"
+
+for part in backend worker; do
+    check_ossl="${run_token}-check-${part}-ossl"
+    owned_containers+=("$check_ossl")
+    target_image=$(cat "$scratch/$part.image-id")
+    timeout 1m docker run --rm -i --pull=never --name "$check_ossl" --network none "$target_image" sh -e <<'SH' > "$evidence/$part.packages.txt"
+dpkg-query -W -f='${Package} ${Version}\n' libssl3t64 openssl openssl-provider-legacy
+for pkg in libssl3t64 openssl openssl-provider-legacy; do
+    ver=$(dpkg-query -W -f='${Version}' "$pkg")
+    dpkg --compare-versions "$ver" ge "3.5.10-1~deb13u1"
+done
+SH
+    cat "$evidence/$part.packages.txt"
+done
 
 current_phase="nginx-abuse-tests"
 verify_candidate_tags
@@ -325,10 +344,10 @@ current_phase="manifest"
 (
     cd "$evidence"
     LC_ALL=C sha256sum -- \
-        backend.bases.txt backend.digests.json backend.image.txt backend.orcaslicer.json backend.spdx.json \
+        backend.bases.txt backend.digests.json backend.image.txt backend.orcaslicer.json backend.packages.txt backend.spdx.json \
         frontend.bases.txt frontend.digests.json frontend.image.txt frontend.packages.txt frontend.spdx.json \
         max-stl.memory.txt \
-        worker.bases.txt worker.digests.json worker.image.txt worker.spdx.json \
+        worker.bases.txt worker.digests.json worker.image.txt worker.packages.txt worker.spdx.json \
         > SHA256SUMS
 )
 printf 'Candidate checks exercised by this job completed. See the qualification matrix for outstanding checks.\n'

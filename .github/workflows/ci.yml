@@ -51,6 +51,8 @@ jobs:
             docker compose -f docker-compose.prod.yml config --quiet
 
       - name: Build Docker images
+        env:
+          VITE_SOURCE_REVISION: ${{ github.sha }}
         run: docker compose build
 
       - name: Run frontend error handling and commercial preview tests
