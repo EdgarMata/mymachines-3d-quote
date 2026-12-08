@@ -131,3 +131,31 @@ dialog::backdrop { background: var(--mm-overlay); }
 
 .appearance-selector button:hover { background: var(--mm-surface-interactive); }
 .appearance-selector svg { width: 18px; height: 18px; }
+
+.license-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--mm-border-subtle);
+  color: var(--mm-muted);
+  font-size: var(--mm-font-small);
+  text-align: center;
+}
+
+.license-footer-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.license-footer a {
+  color: var(--mm-accent);
+  text-decoration: none;
+}
+
+.license-footer a:hover { text-decoration: underline; }

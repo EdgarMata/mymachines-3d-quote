@@ -110,7 +110,9 @@ def main(*, context_only=False, isolated_gateway=False):
                 "frontend/index.html", "frontend/package.json", "frontend/package-lock.json",
                 "frontend/public/appearance.js", "frontend/src/App.css", "frontend/src/App.tsx",
                 "frontend/src/admin/Admin.tsx", "frontend/src/admin/admin.css",
-                "frontend/src/appearance.ts", "frontend/src/components/AppearanceSelector.tsx",
+                "frontend/src/appearance.ts", "frontend/src/sourceInfo.ts",
+                "frontend/src/components/AppearanceSelector.tsx",
+                "frontend/src/components/LicenseFooter.tsx",
                 "frontend/src/components/ModelViewer.tsx", "frontend/src/index.css", "frontend/src/main.tsx",
             }
             missing = sorted(path for path in required if "context/" + path not in members)

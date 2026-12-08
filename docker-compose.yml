@@ -21,6 +21,8 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        VITE_SOURCE_REVISION: ${VITE_SOURCE_REVISION:-}
 
     container_name: mymachines-3d-quote-frontend
 

@@ -52,7 +52,7 @@ jobs:
             ${{ runner.temp }}/mm011g-evidence/*.bases.txt
             ${{ runner.temp }}/mm011g-evidence/*.digests.json
             ${{ runner.temp }}/mm011g-evidence/backend.orcaslicer.json
-            ${{ runner.temp }}/mm011g-evidence/frontend.packages.txt
+            ${{ runner.temp }}/mm011g-evidence/*.packages.txt
             ${{ runner.temp }}/mm011g-evidence/max-stl.memory.txt
             ${{ runner.temp }}/mm011g-evidence/SHA256SUMS
           if-no-files-found: error
