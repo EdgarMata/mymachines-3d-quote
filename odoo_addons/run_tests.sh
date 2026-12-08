@@ -86,7 +86,9 @@ docker exec "$odoo" python3 /mnt/extra-addons/my_3d_quote/tests/rpc_scenario.py
 if [[ -n $worker_image ]]; then
     worker_storage="$prefix-state"
     docker volume create "$worker_storage" >/dev/null
-    docker run --rm --pull=never --network none --user 0:0 +        --mount "type=volume,source=$worker_storage,target=/persist" +        "$worker_image" chown 10001:10001 /persist
+    docker run --rm --pull=never --network none --user 0:0 \
+        --mount "type=volume,source=$worker_storage,target=/persist" \
+        "$worker_image" chown 10001:10001 /persist
     # Keep the disposable key in a pipe between the two test containers.
     docker exec "$odoo" cat /tmp/mm010c1-rpc.json |
         docker run --interactive --rm --pull=never --init --network "$network" --read-only \
