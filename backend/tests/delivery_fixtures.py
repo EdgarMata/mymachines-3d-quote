@@ -1,10 +1,12 @@
 """Synthetic source rows with the same shape as persisted estimate snapshots."""
 
+import hashlib
 import json
 import uuid
 
 
-def add_request(connection, kind="manufacturing_quote", estimate_reference=None, *, expiry=500):
+def add_request(connection, kind="manufacturing_quote", estimate_reference=None, *, expiry=500,
+                contents=b"STL!", filename=None):
     request_id, event_id, mail_id = (uuid.uuid4().hex for _ in range(3))
     estimate_reference = estimate_reference or uuid.uuid4().hex
     revision = "a" * 32
@@ -17,7 +19,7 @@ def add_request(connection, kind="manufacturing_quote", estimate_reference=None,
     }
     if kind == "manufacturing_quote":
         contact.update(company="Synthetic Company", phone="", additional_requirements="Plain text")
-    stl = {"size_bytes": 4, "sha256": "b" * 64}
+    stl = {"size_bytes": len(contents), "sha256": hashlib.sha256(contents).hexdigest()}
     snapshot = {
         "schema_version": 1,
         "currency": "EUR",
@@ -39,6 +41,8 @@ def add_request(connection, kind="manufacturing_quote", estimate_reference=None,
             "profiles_sha256": {"printer": "e" * 64, "process": "f" * 64, "filament": "0" * 64},
         },
     }
+    if filename is not None:
+        snapshot["original_stl"]["filename"] = filename
     connection.execute("INSERT OR IGNORE INTO configuration_revisions VALUES (?,?)", (revision, "synthetic-digest"))
     connection.execute(
         "INSERT INTO lead_requests VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -50,5 +54,5 @@ def add_request(connection, kind="manufacturing_quote", estimate_reference=None,
                            (identifier, request_id, target, "awaiting_integration"))
     if kind == "manufacturing_quote":
         connection.execute("INSERT INTO manufacturing_files VALUES (?,?,?,?,?)",
-                           (request_id, stl["sha256"], stl["size_bytes"], expiry, b"STL!"))
+                           (request_id, stl["sha256"], stl["size_bytes"], expiry, contents))
     return request_id, event_id, mail_id

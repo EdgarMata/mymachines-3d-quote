@@ -47,6 +47,8 @@ also controls private paths, credentials and feature gates.
 
 - Private estimate snapshots and voluntary requests for an estimate by email or a manufacturing quotation.
 - Transactional retention of the exact authorized STL for an explicit manufacturing request.
+- Private delivery of retained manufacturing STLs as Odoo opportunity
+  attachments, pending integrated acceptance and deployment.
 - An Odoo 18 Community CRM addon and a dedicated private delivery worker with idempotent delivery, retries and receipt reconciliation.
 - Transactional email through the native Odoo mail queue.
 - Privacy-aware first-party analytics with separate consent for measurement and approved campaign attribution.

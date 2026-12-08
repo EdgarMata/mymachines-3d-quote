@@ -14,6 +14,7 @@ from app.api_config import load_api_settings
 from app.services.estimate_inputs import canonical_json, digest
 from app.services import commercial_analytics
 from app.services.campaign_attribution import approved_campaign, campaign_available
+from app.services.odoo_delivery import sanitize_stl_filename
 
 
 PRIVACY_VERSION = "commercial-preview-v1"
@@ -181,13 +182,21 @@ def public_options(settings, *, readonly=False):
                 "manufacturing_retention_days": settings.manufacturing_retention_seconds / 86400}}
 
 
-def create_lead(settings, kind, data, token, key, contents=None, now=None, *, measure=False, campaign=None):
+def create_lead(settings, kind, data, token, key, contents=None, now=None, *,
+                measure=False, campaign=None, filename=None):
     from app.services.estimate_store import EstimateStore
     now = int(time.time()) if now is None else now
     if data.privacy_notice_version != privacy_version(settings):
         raise HTTPException(409, "Please review the current privacy notice before submitting.")
     if data.attribution is not None and not settings.campaign_attribution:
         raise HTTPException(422, "Campaign attribution is disabled.")
+    clean_filename = None
+    if filename is not None:
+        if kind != "manufacturing_quote":
+            raise HTTPException(422, "Invalid commercial request fields.")
+        clean_filename = sanitize_stl_filename(filename)
+        if clean_filename is None:
+            raise HTTPException(422, "Invalid commercial request fields.")
     contact = data.model_dump(mode="json", exclude={"estimate_reference"})
     identity = digest(data.email.casefold().encode())
     fingerprint = digest(canonical_json({"kind": kind, "contact": contact}).encode())
@@ -201,6 +210,8 @@ def create_lead(settings, kind, data, token, key, contents=None, now=None, *, me
                 original = snapshot["original_stl"]
                 if contents is None or len(contents) != original["size_bytes"] or digest(contents) != original["sha256"]:
                     raise HTTPException(422, "The STL must match the original file used for this estimate.")
+                if clean_filename is not None:
+                    original["filename"] = clean_filename
             existing = connection.execute("SELECT request_id, request_idempotency.fingerprint, expires_at "
                                           "FROM request_idempotency JOIN lead_requests ON lead_requests.id=request_id "
                                           "WHERE request_idempotency.estimate_reference=? AND key_hash=?",

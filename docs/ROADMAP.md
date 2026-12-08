@@ -133,7 +133,9 @@ controlled SMTP rejection and Gmail and Outlook rendering](TRANSACTIONAL_EMAIL.m
 ### Commercial qualification and public release
 
 - **MM-012:** Validate real costs, approve pricing and agree commercial
-  conditions, including VAT policy.
+  conditions, including VAT policy. Manufacturing STL delivery to the
+  existing Odoo attachment workflow is implemented. Validate the Odoo
+  automation handoff and private RPC limits before deploying it.
 - **MM-013:** Run the commercial pilot after the relevant technical and
   operational checks and approvals.
 - **MM-014:** Public launch after the roadmap gates and release approval.

@@ -138,12 +138,23 @@ the recorded slicer values without multiplying them by quantity. Currency,
 provenance and original STL metadata live alongside the inner estimate.
 Configuration revision and contact evidence come from the request row. Do not
 forward the whole SQLite row, raw client inputs, the notice text, authorization
-secrets, the private pricing digest, BLOBs or paths. The current schema deliberately
-omits the original filename. Omit it unless an authoritative sanitized basename
-is available in a future source schema. Include the manufacturing reference
+secrets, the private pricing digest, BLOBs or paths in the CRM payload. Include the
+sanitized original basename when captured on a manufacturing request. Include the manufacturing reference
 only if the authorized BLOB is available when first preparing a delivery.
 Preserve that decision for retries. The reference is opaque and can outlast the
-BLOB. Private file retrieval requires a separate authorized workflow.
+BLOB.
+
+Before calling `receive_request` with that reference, use
+`upload_manufacturing_chunk` on the same installation, passing the request
+reference, SHA-256, total size, offset and base64 chunk. The default 50 MiB STL
+limit is supported with 128 KiB chunks before base64 encoding and a shorter
+final chunk when needed. The private gateway must admit those XML-RPC envelopes
+and allow the new method if it uses an allowlist. Resend the first chunk to
+recover the recorded offset, and retry a lost final response through the existing
+receipt lookup. A verified file is linked as a binary `ir.attachment` on the
+`crm.lead` opportunity before the existing CRM creation or promotion automation
+runs. A receipt replay does not recreate an attachment removed by downstream
+automation. No drive transfer is performed by the addon.
 
 ## Receipts and worker requirements
 

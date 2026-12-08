@@ -16,7 +16,7 @@ from app.services.commercial_features import CommercialFeatures
 from app.services.delivery_outbox import DeliveryOutbox
 from app.services.estimate_store import EstimateStore
 from app.services.email_delivery import EmailDestination, EmailOutbox, EmailRPC
-from app.services.odoo_delivery import OdooRPC, read_destination
+from app.services.odoo_delivery import CHUNK_BYTES, MAX_STL_BYTES, OdooRPC, read_destination
 from delivery_fixtures import add_request
 
 
@@ -27,7 +27,11 @@ def odoo_relay():
 
     class Relay(BaseHTTPRequestHandler):
         def do_POST(self):
-            body = self.rfile.read(int(self.headers["Content-Length"]))
+            length = int(self.headers["Content-Length"])
+            if length > 192 * 1024:
+                self.send_error(413)
+                return
+            body = self.rfile.read(length)
             params, method = xmlrpc.client.loads(body)
             operation = params[4] if method == "execute_kw" else method
             operations.append(operation)
@@ -77,12 +81,17 @@ def run():
         settings = CommercialFeatures(storage_dir=root / "storage")
         store = EstimateStore(settings)
         now = 200
-        limits = WorkerLimits(rpc_seconds=8, lease_seconds=30)
+        limits = WorkerLimits(rpc_seconds=8, lease_seconds=300)
         stop = threading.Event()
-        rpc = OdooRPC(destination, limits.rpc_seconds, stop)
+        rpc = OdooRPC(destination, limits.rpc_seconds, stop, store=store, lease_seconds=limits.lease_seconds)
         worker = DeliveryWorker(DeliveryOutbox(store, destination), rpc, limits, lambda: now)
         with store.connect() as connection:
-            manufacture, event_id, mail = add_request(connection, estimate_reference="f" * 32)
+            stl = (b"solid timing\nfacet normal 0 0 1\nouter loop\n"
+                   b"vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid timing\n")
+            manufacture, event_id, mail = add_request(
+                connection, estimate_reference="f" * 32, expiry=int(time.time()) + 600,
+                contents=stl.ljust(MAX_STL_BYTES, b" "), filename="complete-50-mib.stl",
+            )
         assert worker.step() and committed.is_set()
         with store.connect() as connection:
             status, code, payload = connection.execute(
@@ -93,7 +102,8 @@ def run():
         restarted = DeliveryWorker(DeliveryOutbox(EstimateStore(settings), destination),
                                    OdooRPC(destination, limits.rpc_seconds, stop), limits, lambda: now)
         assert restarted.step()
-        assert operations == ["authenticate", "receive_request", "authenticate", "get_request_status"]
+        assert operations == (["authenticate"] + ["upload_manufacturing_chunk"] * (MAX_STL_BYTES // CHUNK_BYTES)
+                              + ["receive_request", "authenticate", "get_request_status"])
         with store.connect() as connection:
             status, encoded, persisted = connection.execute(
                 "SELECT status,receipt,prepared_payload FROM delivery_events WHERE id=?", (event_id,),
@@ -101,14 +111,20 @@ def run():
             assert status == "delivered" and persisted == payload
             assert connection.execute("SELECT status,attempts FROM delivery_events WHERE id=?",
                                       (mail,)).fetchone() == ("awaiting_integration", 0)
-            _, email_event, another_mail = add_request(connection, "email_estimate", estimate_reference="f" * 32)
+            _, email_event, another_mail = add_request(
+                connection, "email_estimate", estimate_reference="f" * 32,
+                contents=stl.ljust(MAX_STL_BYTES, b" "),
+            )
         original = json.loads(encoded)
         assert original["request_reference"] == manufacture and original["status"] == "already_processed"
         assert rpc.send(json.loads(payload)) == original
         assert restarted.step()
         with store.connect() as connection:
-            late = json.loads(connection.execute("SELECT receipt FROM delivery_events WHERE id=?",
-                                                 (email_event,)).fetchone()[0])
+            status, code, late_receipt = connection.execute(
+                "SELECT status,failure_code,receipt FROM delivery_events WHERE id=?", (email_event,),
+            ).fetchone()
+            assert status == "delivered", (status, code)
+            late = json.loads(late_receipt)
             assert connection.execute("SELECT attempts FROM delivery_events WHERE id=?", (another_mail,)).fetchone() == (0,)
         assert late["crm_id"] == original["crm_id"] and late["crm_type"] == "opportunity"
     with tempfile.TemporaryDirectory() as directory:

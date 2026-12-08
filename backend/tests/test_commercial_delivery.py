@@ -1,3 +1,4 @@
+import base64
 import concurrent.futures
 from contextlib import closing, contextmanager, redirect_stdout
 from dataclasses import replace
@@ -20,7 +21,7 @@ from app.services.commercial_schema import migrate_leads
 from app.services.delivery_outbox import DeliveryOutbox, backoff
 from app.services.estimate_store import EstimateStore
 from app.services.odoo_delivery import (
-    Destination, MAX_RESPONSE, MODEL, OdooRPC, RpcFailure, read_destination,
+    CHUNK_BYTES, MAX_STL_BYTES, Destination, MAX_RESPONSE, MODEL, OdooRPC, RpcFailure, read_destination,
 )
 from delivery_fixtures import add_request
 
@@ -408,6 +409,55 @@ def xml_response(response):
 
 
 class TestRPC(unittest.TestCase):
+    def test_attachment_upload_resumes_before_crm_delivery(self):
+        size = MAX_STL_BYTES if os.environ.get("QUOTE_TEST_MAX_STL") == "1" else CHUNK_BYTES + 127
+        stl = (b"solid fixture\nfacet normal 0 0 1\nouter loop\n"
+               b"vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid fixture\n")
+        contents = stl.ljust(size, b" ")
+        uploaded = bytearray()
+        offsets = []
+        lost_reply = False
+
+        def respond(path, arguments, method):
+            nonlocal lost_reply
+            if method == "authenticate":
+                return 200, xml_response(19)
+            operation, args = arguments[-2:]
+            if operation == "upload_manufacturing_chunk":
+                _, reference, expected_sha, total, offset, encoded = args
+                self.assertEqual((reference, expected_sha, total), (request_id, original["sha256"], len(contents)))
+                offsets.append(offset)
+                chunk = base64.b64decode(encoded, validate=True)
+                if offset == len(uploaded):
+                    uploaded.extend(chunk)
+                else:
+                    self.assertEqual(uploaded[offset:offset + len(chunk)], chunk)
+                if not lost_reply:
+                    lost_reply = True
+                    return 503, b""
+                status = "complete" if len(uploaded) == total else "staging"
+                return 200, xml_response({"status": status, "request_reference": reference,
+                                          "received_bytes": len(uploaded)})
+            self.assertEqual(operation, "receive_request")
+            self.assertEqual(uploaded, contents)
+            return 200, xml_response(receipt(request_id))
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = EstimateStore(CommercialFeatures(storage_dir=Path(directory)))
+            now = int(time.time())
+            with store.connect() as connection:
+                request_id, _, _ = add_request(connection, expiry=now + 600, contents=contents)
+                encoded, = connection.execute("SELECT snapshot_json FROM lead_requests WHERE id=?", (request_id,)).fetchone()
+            original = {key: json.loads(encoded)["original_stl"][key] for key in ("sha256", "size_bytes")}
+            payload = {"request_reference": request_id, "manufacturing_file_reference": request_id,
+                       "estimate": {"original_stl": original}}
+            with rpc_server(respond) as destination:
+                with self.assertRaises(RpcFailure):
+                    OdooRPC(destination, 4, threading.Event(), store=store).send(payload)
+                self.assertEqual(OdooRPC(destination, 4, threading.Event(), store=store).send(payload),
+                                 receipt(request_id))
+            self.assertEqual(offsets, [0, *range(0, size, CHUNK_BYTES)])
+
     def test_secret_permissions_and_verified_https_requirement(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "odoo.json"

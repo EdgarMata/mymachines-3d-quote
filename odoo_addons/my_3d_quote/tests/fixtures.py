@@ -55,6 +55,5 @@ def request(installation, kind="email_estimate", estimate=None):
     if kind == "manufacturing_quote":
         value["contact"].update(company="Synthetic Workshop", phone="+351 000 000 000",
                                 additional_requirements="<script>Plain text</script>")
-        value["manufacturing_file_reference"] = value["request_reference"]
         value["original_filename"] = "box.stl"
     return value

@@ -189,11 +189,11 @@ def commercial_headers(request):
     return authorizations[0][7:], keys[0]
 
 
-def store_lead(request, *args):
+def store_lead(request, *args, filename=None):
     operation = commercial_analytics.opted_in_operation(commercial_features, request.headers)
     campaign = campaign_from_headers(commercial_features, request.headers)
     try:
-        return create_lead(*args, measure=operation is not None, campaign=campaign)
+        return create_lead(*args, measure=operation is not None, campaign=campaign, filename=filename)
     except HTTPException:
         raise
     except Exception:
@@ -221,9 +221,12 @@ async def manufacturing_request(request: Request, response: Response):
         if not hasattr(file, "read") or not isinstance(metadata, str):
             raise HTTPException(422, "Invalid manufacturing request fields.")
         data = parse_lead(metadata, "manufacturing_quote")
-        _, contents = await validate_stl_upload(file)
+        filename, contents = await validate_stl_upload(file)
         response.headers["Cache-Control"] = "no-store"
-        return await run_processing(request, store_lead, request, commercial_features, "manufacturing_quote", data, token, key, contents)
+        return await run_processing(
+            request, store_lead, request, commercial_features, "manufacturing_quote",
+            data, token, key, contents, filename=filename,
+        )
 
 def pin_configuration():
     try:
