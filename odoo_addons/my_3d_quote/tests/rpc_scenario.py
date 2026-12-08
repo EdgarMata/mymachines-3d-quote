@@ -1,6 +1,8 @@
 """Exercise real XML-RPC requests and independent transactions over loopback."""
 
 from concurrent.futures import ThreadPoolExecutor
+from base64 import b64encode
+from hashlib import sha256
 import json
 import threading
 import xmlrpc.client
@@ -47,6 +49,24 @@ for payload in (email, quote):
     assert duplicate == call("get_request_status", installation, payload["request_reference"])
     assert duplicate["status"] == "already_processed"
     assert duplicate["crm_id"] == created["crm_id"] and duplicate["crm_type"] == "opportunity"
+
+for promote in (False, True):
+    email = request(installation)
+    quote = request(installation, "manufacturing_quote", email["estimate_reference"])
+    raw = b"solid timing\nendsolid timing\n"
+    original = {"sha256": sha256(raw).hexdigest(), "size_bytes": len(raw)}
+    for payload in (email, quote):
+        payload["contact"]["email"] = "attachment-timing@example.test"
+        payload["estimate"]["original_stl"] = original
+    quote["original_filename"] = "timing.stl"
+    quote["manufacturing_file_reference"] = quote["request_reference"]
+    lead = call("receive_request", email) if promote else None
+    staged = call("upload_manufacturing_chunk", installation, quote["request_reference"],
+                  original["sha256"], len(raw), 0, b64encode(raw).decode("ascii"))
+    assert staged["status"] == "complete"
+    result = call("receive_request", quote)
+    assert result["status"] == "processed" and result["crm_type"] == "opportunity"
+    assert lead is None or result["crm_id"] == lead["crm_id"]
 
 for _ in range(5):
     email = request(installation)

@@ -23,6 +23,7 @@ network="$prefix"
 postgres="$prefix-pg"
 odoo="$prefix-odoo"
 init="$prefix-init"
+worker_storage=""
 password=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
 
 # The caller pulls/approves these images before running this harness.
@@ -36,6 +37,9 @@ docker network create --internal "$network" >/dev/null
 cleanup() {
     docker stop -t 5 "$init" "$odoo" "$postgres" >/dev/null 2>&1 || true
     docker network rm "$network" >/dev/null 2>&1 || true
+    if [[ -n $worker_storage ]]; then
+        docker volume rm "$worker_storage" >/dev/null 2>&1 || true
+    fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -80,11 +84,26 @@ docker exec -i "$odoo" sh -c 'odoo shell --no-http -d quote_test --db_host="$HOS
 docker exec "$odoo" python3 /mnt/extra-addons/my_3d_quote/tests/rpc_scenario.py
 
 if [[ -n $worker_image ]]; then
+    worker_storage="$prefix-state"
+    docker volume create "$worker_storage" >/dev/null
+    docker run --rm --pull=never --network none --user 0:0 +        --mount "type=volume,source=$worker_storage,target=/persist" +        "$worker_image" chown 10001:10001 /persist
     # Keep the disposable key in a pipe between the two test containers.
     docker exec "$odoo" cat /tmp/mm010c1-rpc.json |
         docker run --interactive --rm --pull=never --init --network "$network" --read-only \
             --cpus 1 --memory 192m --pids-limit 32 --cap-drop ALL --security-opt no-new-privileges \
-            --tmpfs /tmp:uid=10001,gid=10001,mode=0700,size=16m -e PYTHONPATH=/app \
+            --tmpfs /tmp:uid=10001,gid=10001,mode=0700,size=16m -e PYTHONPATH=/app -e TMPDIR=/persist \
+            --mount "type=volume,source=$worker_storage,target=/persist" \
             --mount "type=bind,source=$repository/backend/tests,target=/tests,readonly" \
             "$worker_image" python /tests/commercial_delivery_e2e.py
+    docker exec -i "$odoo" sh -c 'odoo shell --no-http --max-cron-threads=0 -d quote_test --db_host="$HOST" --db_user="$USER" --db_password="$PASSWORD"' <<'PY'
+receipts = env["my_3d_quote.receipt"].search([("kind", "=", "manufacturing_quote")])
+receipt = receipts.filtered(lambda item: item.payload.get("original_filename") == "complete-50-mib.stl")
+assert len(receipt) == 1
+lead = receipt.binding_id.lead_id
+assert lead.type == "opportunity"
+assert not env["ir.attachment"].search_count([
+    ("res_model", "=", "crm.lead"), ("res_id", "=", lead.id), ("name", "=", "complete-50-mib.stl"),
+])
+print("Verified 50 MiB automation consumption and no attachment recreation after replay.")
+PY
 fi

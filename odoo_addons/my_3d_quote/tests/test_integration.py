@@ -1,4 +1,6 @@
+from base64 import b64encode
 from copy import deepcopy
+from hashlib import sha256
 
 from odoo import Command
 from odoo.exceptions import AccessError, ValidationError
@@ -8,6 +10,7 @@ from .fixtures import destination, request
 
 
 class TestQuoteIntegration(TransactionCase):
+    stl = b"solid synthetic\nendsolid synthetic\n"
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -20,6 +23,17 @@ class TestQuoteIntegration(TransactionCase):
 
     def _manufacturing(self, email=None):
         return request(self.first.external_reference, "manufacturing_quote", email and email["estimate_reference"])
+
+    def _stage(self, payload):
+        reference = payload["request_reference"]
+        payload["manufacturing_file_reference"] = reference
+        original = {"sha256": sha256(self.stl).hexdigest(), "size_bytes": len(self.stl)}
+        payload["estimate"]["original_stl"] = original
+        result = self.service.upload_manufacturing_chunk(
+            self.first.external_reference, reference, original["sha256"],
+            len(self.stl), 0, b64encode(self.stl).decode("ascii"),
+        )
+        self.assertEqual(result["status"], "complete")
 
     def test_lead_and_authoritative_receipt(self):
         email = self._email()
@@ -44,6 +58,8 @@ class TestQuoteIntegration(TransactionCase):
     def test_manufacturing_first_and_late_email(self):
         email = self._email()
         manufacturing = self._manufacturing(email)
+        self._stage(manufacturing)
+        email["estimate"]["original_stl"] = manufacturing["estimate"]["original_stl"]
         opportunity = self.service.receive_request(manufacturing)
         late_email = self.service.receive_request(email)
         self.assertEqual(opportunity["crm_type"], "opportunity")
@@ -55,6 +71,13 @@ class TestQuoteIntegration(TransactionCase):
         receipt = self.first._receipt(manufacturing["request_reference"])
         self.assertEqual(receipt.payload["original_filename"], "box.stl")
         self.assertEqual(receipt.payload["manufacturing_file_reference"], manufacturing["request_reference"])
+        attachments = self.env["ir.attachment"].search([("res_model", "=", "crm.lead"), ("res_id", "=", lead.id)])
+        self.assertEqual(len(attachments), 1)
+        self.assertEqual((attachments.name, attachments.raw), ("box.stl", self.stl))
+        self.assertFalse(self.first._upload(manufacturing["request_reference"]))
+        attachments.unlink()  # The existing downstream automation can remove a transferred file.
+        self.assertEqual(self.service.receive_request(manufacturing)["status"], "already_processed")
+        self.assertFalse(lead.quote_stl_attachment_ids)
 
     def test_promotion_preserves_sales_edits_and_shared_contact(self):
         email = self._email()

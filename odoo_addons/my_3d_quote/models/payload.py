@@ -168,7 +168,8 @@ def normalize(value):
     }
     if "original_filename" in value:
         filename = _text(value["original_filename"], 255, required=True)
-        if not filename.lower().endswith(".stl") or any(char in filename for char in "/\\:"):
+        if (kind != "manufacturing_quote" or not filename.lower().endswith(".stl")
+                or any(char in filename for char in "/\\:")):
             raise InvalidPayload
         result["original_filename"] = filename
     if "manufacturing_file_reference" in value:

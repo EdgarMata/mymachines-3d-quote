@@ -83,11 +83,14 @@ class TestLeadRequests(SnapshotCase):
         self.assertEqual(self.counts(), (2, 4, 1))
         with self.store.connect() as connection:
             blob, size, expiry = connection.execute("SELECT contents,size_bytes,expires_at FROM manufacturing_files").fetchone()
-            promoted = connection.execute("SELECT promotes_request_id FROM lead_requests WHERE kind='manufacturing_quote'").fetchone()[0]
+            promoted, snapshot = connection.execute(
+                "SELECT promotes_request_id,snapshot_json FROM lead_requests WHERE kind='manufacturing_quote'",
+            ).fetchone()
         self.assertEqual(blob, STL)
         self.assertEqual(size, len(STL))
         self.assertGreaterEqual(expiry, int(time.time()) + 90 * 86400 - 3)
         self.assertEqual(promoted, email.json()["request_reference"])
+        self.assertEqual(json.loads(snapshot)["original_stl"]["filename"], "outside.stl")
         self.assertFalse((self.root.parent / "outside.stl").exists())
 
     def test_email_name_optional_manufacturing_name_required(self):
@@ -118,7 +121,7 @@ class TestLeadRequests(SnapshotCase):
     def test_manufacturing_duplicates_do_not_duplicate_file(self):
         first = self.manufacturing()
         self.assertEqual(first.status_code, 202)
-        self.assertEqual(self.manufacturing().json(), first.json())
+        self.assertEqual(self.manufacturing(filename="renamed.stl").json(), first.json())
         self.assertEqual(self.counts(), (1, 2, 1))
 
     def test_changed_file_size_or_contents_is_rejected(self):

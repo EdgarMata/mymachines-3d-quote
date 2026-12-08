@@ -25,6 +25,16 @@
         <field name="model_id" ref="model_my_3d_quote_email_receipt"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="upload_company_rule" model="ir.rule">
+        <field name="name">3D Quote staged uploads in allowed companies</field>
+        <field name="model_id" ref="model_my_3d_quote_upload"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="upload_chunk_company_rule" model="ir.rule">
+        <field name="name">3D Quote staged upload chunks in allowed companies</field>
+        <field name="model_id" ref="model_my_3d_quote_upload_chunk"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
 
     <!-- Global intersection prevents broader partner/CRM rules from widening this role. -->
     <record id="integration_partner_rule" model="ir.rule">
@@ -35,6 +45,11 @@
     <record id="integration_crm_rule" model="ir.rule">
         <field name="name">3D Quote integration accounts have no direct CRM access</field>
         <field name="model_id" ref="crm.model_crm_lead"/>
+        <field name="domain_force">[('id', '=', False)] if user.has_group('my_3d_quote.group_integration') else []</field>
+    </record>
+    <record id="integration_attachment_rule" model="ir.rule">
+        <field name="name">3D Quote integration accounts have no direct attachment access</field>
+        <field name="model_id" ref="base.model_ir_attachment"/>
         <field name="domain_force">[('id', '=', False)] if user.has_group('my_3d_quote.group_integration') else []</field>
     </record>
 </odoo>

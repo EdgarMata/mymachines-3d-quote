@@ -173,7 +173,11 @@ def main():
             signal.signal(signum, lambda *_: stop.set())
         workers = []
         if features.odoo:
-            workers.append(DeliveryWorker(outbox, OdooRPC(destination, limits.rpc_seconds, stop), limits))
+            workers.append(DeliveryWorker(
+                outbox,
+                OdooRPC(destination, limits.rpc_seconds, stop, store=store, lease_seconds=limits.lease_seconds),
+                limits,
+            ))
         if email_destination:
             for target in EMAIL_TARGETS:
                 workers.append(DeliveryWorker(EmailOutbox(store, email_destination, target),

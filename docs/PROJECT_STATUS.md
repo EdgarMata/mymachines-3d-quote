@@ -16,6 +16,16 @@
   Public launch requires separate qualification and approval.
   [Roadmap](ROADMAP.md)
 
+## MM-012 — manufacturing STL attachment delivery
+
+- Implemented private, resumable STL transfer from the retained manufacturing
+  request into a standard Odoo CRM attachment. Integrity is checked by size
+  and SHA-256. Delivery receipts prevent recreation after downstream removal.
+- Added worker regression coverage for a lost chunk response and Odoo
+  coverage for attachment visibility during opportunity creation and
+  promotion. The 50 MiB worker transfer passed locally with a synthetic
+  XML-RPC destination. Live Odoo and gateway acceptance remain pending.
+
 ## OPS-RESOURCE-001 — development resource governance
 
 - Added permanent resource governance, a read-only preflight utility and

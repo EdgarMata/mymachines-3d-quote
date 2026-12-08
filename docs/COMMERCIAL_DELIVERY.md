@@ -45,12 +45,15 @@ See [Odoo RPC contract](ODOO_INTEGRATION.md).
 
 The worker projects fields from the authoritative SQLite request and snapshot.
 It freezes the request identity, contact evidence, attribution, estimate price,
-revision and technical provenance before the first call. The original filename
-is absent from the source snapshot. It includes the request ID as the opaque
+revision and technical provenance before the first call. New manufacturing
+requests retain the sanitized original STL basename. The worker includes the request ID as the opaque
 manufacturing file reference only when a still-authorized retained file exists at
 preparation. That choice and the prepared payload survive restarts and replays.
-Pricing secrets, authorization tokens, paths, raw client input and model bytes
-stay out of RPC traffic.
+Pricing secrets, authorization tokens, paths and raw client input stay out of RPC
+traffic. The worker verifies the saved STL's SHA-256 and length before sending it
+through the private Odoo RPC in bounded, resumable chunks. The final delivery
+creates a standard attachment on the CRM opportunity. Files retained before
+filename capture use `model.stl` when their original basename is unavailable.
 
 Expiry skips requests and manufacturing files connected to unresolved Odoo
 events, including awaiting, retrying, leased and review states. The anonymous
